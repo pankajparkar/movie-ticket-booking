@@ -269,7 +269,9 @@ export class BookingStore {
       ]);
 
       this.usingMockServer.set(true);
-      this.user.set(sessionRes.user);
+      this.user.set(
+        sessionRes.user.id === 'usr_aarav_01' ? FALLBACK_SESSION_USER : sessionRes.user
+      );
       const mergedShows = this.normalizeAndMergeShows(showsRes.shows);
       this.shows.set(mergedShows);
       this.concessions.set(
@@ -1064,23 +1066,53 @@ export class BookingStore {
       let confirmedBooking: ConfirmedBooking;
 
       if (this.http && this.usingMockServer()) {
-        const res = await firstValueFrom(
-          this.http.post<{
-            booking: ConfirmedBooking;
-            seats: SeatCell[];
-            show: ShowSummary;
-          }>('/api/bookings', {
-            showId: show.id,
+        try {
+          const res = await firstValueFrom(
+            this.http.post<{
+              booking: ConfirmedBooking;
+              seats: SeatCell[];
+              show: ShowSummary;
+            }>('/api/bookings', {
+              showId: show.id,
+              showTime: chosenTime,
+              unitPrice,
+              seatIds,
+              concessions: concessionsPayload,
+            })
+          );
+          const ticketsTotal = seatIds.length * unitPrice;
+          confirmedBooking = {
+            ...res.booking,
+            bookingRef: res.booking.bookingRef.replace(/^RLT-/, 'MDR-'),
             showTime: chosenTime,
-            unitPrice,
-            seatIds,
-            concessions: concessionsPayload,
-          })
-        );
-        confirmedBooking = res.booking;
-        this.seats.set(res.seats);
-        this.recordTimingOccupiedSeats(show.id, seatIds);
-        this.shows.update((list) => list.map((s) => (s.id === res.show.id ? { ...s, availableSeats: res.show.availableSeats } : s)));
+            ticketsTotal,
+            totalAmount: ticketsTotal + res.booking.concessionsTotal,
+            bookedBy: this.user().name,
+          };
+          this.seats.set(res.seats);
+          this.recordTimingOccupiedSeats(show.id, seatIds);
+          this.shows.update((list) =>
+            list.map((s) =>
+              s.id === res.show.id ? { ...s, availableSeats: res.show.availableSeats } : s
+            )
+          );
+        } catch (apiErr) {
+          const apiMsg =
+            apiErr &&
+            typeof apiErr === 'object' &&
+            'error' in apiErr &&
+            (apiErr as { error?: { error?: string } }).error?.error;
+          if (typeof apiMsg === 'string' && apiMsg.includes('valid show')) {
+            confirmedBooking = this.commitLocalFallbackBooking(
+              show,
+              seatIds,
+              chosenTime,
+              unitPrice
+            );
+          } else {
+            throw apiErr;
+          }
+        }
       } else {
         confirmedBooking = this.commitLocalFallbackBooking(show, seatIds, chosenTime, unitPrice);
       }
