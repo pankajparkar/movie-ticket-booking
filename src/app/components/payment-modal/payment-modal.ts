@@ -22,10 +22,17 @@ import {
           (click)="$event.stopPropagation()"
         >
           <header class="dialog-header">
-            <h2 id="confirm-payment-heading">Confirm ticket payment</h2>
-            <p class="dialog-sub">
-              Review seats and add-ons before charging your saved card.
-            </p>
+            <img
+              class="modal-poster"
+              [src]="activeShow.posterUrl"
+              [alt]="activeShow.title + ' poster'"
+            />
+            <div>
+              <h2 id="confirm-payment-heading">Confirm ticket payment</h2>
+              <p class="dialog-sub">
+                Review seats and add-ons before charging your saved card.
+              </p>
+            </div>
           </header>
 
           <div class="order-box">
@@ -55,7 +62,7 @@ import {
               }
             } @else {
               <div class="order-row">
-                <span class="label">Counter snacks</span>
+                <span class="label">Cinema snacks</span>
                 <span class="value muted">None added</span>
               </div>
             }
@@ -96,8 +103,8 @@ import {
     .backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 20, 34, 0.62);
-      backdrop-filter: blur(3px);
+      background: rgba(15, 20, 34, 0.65);
+      backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -106,27 +113,42 @@ import {
     }
 
     .dialog {
-      width: min(460px, 100%);
+      width: min(470px, 100%);
       background: var(--bg-surface);
       border-radius: var(--radius-lg);
       border: 1px solid var(--border-light);
-      box-shadow: 0 24px 54px rgba(10, 14, 26, 0.32);
-      padding: 24px;
+      box-shadow: 0 24px 54px rgba(10, 14, 26, 0.34);
+      padding: 22px 24px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
+    }
+
+    .dialog-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .modal-poster {
+      width: 52px;
+      height: 72px;
+      border-radius: 8px;
+      object-fit: cover;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(17, 22, 37, 0.2);
     }
 
     .dialog-header h2 {
       margin: 0;
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       font-weight: 800;
       color: var(--ink-primary);
     }
 
     .dialog-sub {
-      margin: 5px 0 0;
-      font-size: 0.88rem;
+      margin: 4px 0 0;
+      font-size: 0.84rem;
       color: var(--ink-secondary);
     }
 
@@ -145,7 +167,7 @@ import {
       justify-content: space-between;
       align-items: baseline;
       gap: 12px;
-      font-size: 0.88rem;
+      font-size: 0.87rem;
     }
 
     .label {

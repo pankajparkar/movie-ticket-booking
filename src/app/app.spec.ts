@@ -16,5 +16,9 @@ describe('App', () => {
     expect(compiled.querySelector('.brand-name')?.textContent).toContain('Madurai Cinema');
     expect(compiled.querySelector('.user-name')?.textContent).toContain('Aarav Sharma');
     expect(compiled.querySelector('.movie-heading')?.textContent).toContain('Interstellar');
+
+    const posterImages = Array.from(compiled.querySelectorAll<HTMLImageElement>('.poster-thumb'));
+    expect(posterImages.length).toBe(4);
+    expect(posterImages.every((img) => img.getAttribute('src')?.startsWith('/posters/'))).toBe(true);
   });
 });
