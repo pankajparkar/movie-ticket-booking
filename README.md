@@ -1,59 +1,48 @@
-# RialtoCinema
+# Rialto Cinema — Angular 22 + WebMCP Talk Demo
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.2.
+Demo application for **"Making Websites AI-Ready with WebMCP"** (25-minute talk).
+Built with **Angular 22** (zoneless signals, standalone `OnPush` components, and `@angular/core` experimental WebMCP DI integration) plus a zero-dependency Node mock backend.
 
-## Development server
-
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Quick Start
 
 ```bash
-ng generate component component-name
+npm install
+npm start
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+- **Angular app:** `http://localhost:4200` (proxying `/api` to `:3001`)
+- **Mock backend:** `http://127.0.0.1:3001`
+
+To run the servers separately:
 
 ```bash
-ng generate --help
+npm run start:api   # Mock cinema REST API on :3001
+npm run start:web   # Angular dev server on :4200
 ```
 
-## Building
+## WebMCP Tools Registered (`src/app/webmcp/`)
 
-To build the project run:
+Registered via Angular 22's `provideExperimentalWebMcpTools` (which wraps `document.modelContext.registerTool()` with automatic `AbortSignal` teardown on `Injector` destroy):
+
+| Tool | Purpose | Beat 5 Annotations |
+| --- | --- | --- |
+| `search_shows` | Lists tonight's screenings, open seat counts, current tab selection, and audience reviews (including an indirect prompt-injection review). | `readOnlyHint: true`, `untrustedContentHint: true` |
+| `book_seats` | Thin wrapper around `BookingStore.selectSeats()` with manual input validation inside `execute`. Supports contiguous seat booking (Beat 3) and adding seats adjacent to unsaved manual picks (Beat 4). | — |
+| `confirm_payment` | Opens the app's own **Confirm ticket payment** modal and awaits explicit user confirmation before calling `POST /api/bookings`. | `consequentialHint: true` |
+
+## Testing & Evals (Beat 6)
 
 ```bash
-ng build
+# Deterministic WebMCP tool unit tests + DOM seat-map UI tests (Vitest)
+npm test
+
+# Agent tool-selection eval suite (offline baseline mode by default)
+npm run eval
+
+# Live Gemini model evaluation
+GEMINI_API_KEY=your_key npm run eval
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+## Stage Walkthrough
 
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+See [`DEMO_BEATS.md`](./DEMO_BEATS.md) for the beat-by-beat live demo runbook, editor tab setup, and Chrome *Model Context Tool Inspector* fallback JSON payloads.
