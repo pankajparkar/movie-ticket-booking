@@ -3,8 +3,11 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   AgentToolCallEntry,
+  AppViewMode,
+  BookingStep,
   ConcessionItem,
   ConfirmedBooking,
+  MovieFilters,
   PaymentConfirmationOutcome,
   SeatCell,
   SelectSeatsRequest,
@@ -24,6 +27,32 @@ import {
 } from './fallback-cinema.data';
 
 const PRIME_ROW_ORDER = ['C', 'D', 'B', 'E', 'A', 'F'];
+
+export const DEFAULT_MOVIE_FILTERS: MovieFilters = {
+  query: '',
+  language: 'All',
+  format: 'All',
+  genre: 'All',
+  timeSlot: 'All',
+};
+
+export const LANGUAGE_OPTIONS = ['All', 'Tamil', 'English', 'Malayalam', 'Hindi'] as const;
+export const FORMAT_OPTIONS = ['All', 'IMAX', 'Dolby Atmos', '4K Laser', '3D'] as const;
+export const GENRE_OPTIONS = [
+  'All',
+  'Action',
+  'Sci-Fi',
+  'Thriller',
+  'Animation',
+  'Drama',
+  'Comedy',
+] as const;
+export const TIME_SLOT_OPTIONS = [
+  { id: 'All', label: 'All Tonight' },
+  { id: 'evening', label: 'Evening (6–8 PM)' },
+  { id: 'prime', label: 'Prime (8–10 PM)' },
+  { id: 'late', label: 'Late (10 PM+)' },
+] as const;
 
 function sortSeatIds(ids: string[]): string[] {
   return [...ids].sort((a, b) => {
@@ -52,6 +81,13 @@ export class BookingStore {
   readonly usingMockServer = signal<boolean>(false);
   readonly user = signal<SessionUser>(FALLBACK_SESSION_USER);
   readonly shows = signal<ShowSummary[]>(buildFallbackShows(this.fallbackOccupied));
+
+  // Page 1 ('movies' catalog with filters) -> Page 2 ('booking' with 2 steps: 'seats' -> 'payment')
+  readonly viewMode = signal<AppViewMode>('movies');
+  readonly bookingStep = signal<BookingStep>('seats');
+  readonly filters = signal<MovieFilters>({ ...DEFAULT_MOVIE_FILTERS });
+  readonly maxPriceFilter = signal<number | null>(null);
+
   readonly activeShowId = signal<string>('interstellar-2100');
   readonly rows = signal<string[]>(AUDITORIUM_ROWS);
   readonly seats = signal<SeatCell[]>(
@@ -72,6 +108,31 @@ export class BookingStore {
   readonly activeShow = computed<ShowSummary | null>(
     () => this.shows().find((s) => s.id === this.activeShowId()) ?? this.shows()[0] ?? null
   );
+
+  readonly hasActiveFilters = computed(() => {
+    const f = this.filters();
+    return (
+      f.query.trim().length > 0 ||
+      f.language !== 'All' ||
+      f.format !== 'All' ||
+      f.genre !== 'All' ||
+      f.timeSlot !== 'All' ||
+      this.maxPriceFilter() !== null
+    );
+  });
+
+  readonly filteredShows = computed<ShowSummary[]>(() => {
+    const f = this.filters();
+    const maxPrice = this.maxPriceFilter();
+    return this.filterShowsList({
+      query: f.query,
+      language: f.language,
+      format: f.format,
+      genre: f.genre,
+      timeSlot: f.timeSlot,
+      maxPrice: maxPrice ?? undefined,
+    });
+  });
 
   readonly seatsByRow = computed(() => {
     const map = new Map<string, SeatCell[]>();
@@ -161,6 +222,10 @@ export class BookingStore {
     this.user.set(FALLBACK_SESSION_USER);
     this.shows.set(buildFallbackShows(this.fallbackOccupied));
     this.concessions.set(FALLBACK_CONCESSIONS);
+    this.viewMode.set('movies');
+    this.bookingStep.set('seats');
+    this.filters.set({ ...DEFAULT_MOVIE_FILTERS });
+    this.maxPriceFilter.set(null);
     this.activeShowId.set('interstellar-2100');
     this.seats.set(
       buildFallbackSeats(this.fallbackOccupied.get('interstellar-2100') ?? new Set())
@@ -172,6 +237,142 @@ export class BookingStore {
     this.statusMessage.set(null);
   }
 
+  updateFilter<K extends keyof MovieFilters>(key: K, value: MovieFilters[K]): void {
+    this.filters.update((prev) => ({ ...prev, [key]: value }));
+  }
+
+  setMaxPriceFilter(maxPrice: number | null): void {
+    this.maxPriceFilter.set(maxPrice);
+  }
+
+  resetFilters(): void {
+    this.filters.set({ ...DEFAULT_MOVIE_FILTERS });
+    this.maxPriceFilter.set(null);
+  }
+
+  filterShowsList(criteria: {
+    query?: string;
+    language?: string;
+    format?: string;
+    genre?: string;
+    timeSlot?: string;
+    maxPrice?: number;
+  }): ShowSummary[] {
+    const needle = criteria.query?.trim().toLowerCase() ?? '';
+    const normNeedle = needle.replace(/\s+/g, '');
+    const lang = criteria.language?.trim().toLowerCase() ?? '';
+    const fmt = criteria.format?.trim().toLowerCase() ?? '';
+    const gen = criteria.genre?.trim().toLowerCase() ?? '';
+    const slot = criteria.timeSlot?.trim().toLowerCase() ?? '';
+    const maxPrice = criteria.maxPrice;
+
+    return this.shows().filter((show) => {
+      if (needle) {
+        const compactTime = show.time.toLowerCase().replace(/\s+/g, '');
+        const hourOnly = show.time.split(':')[0]?.toLowerCase() ?? '';
+        const period = show.time.toLowerCase().includes('pm') ? 'pm' : 'am';
+        const matchesQuery =
+          show.title.toLowerCase().includes(needle) ||
+          show.subtitle.toLowerCase().includes(needle) ||
+          show.time.toLowerCase().includes(needle) ||
+          show.time24.includes(needle) ||
+          compactTime.includes(normNeedle) ||
+          `${hourOnly}${period}` === normNeedle ||
+          `${hourOnly}:00${period}` === normNeedle ||
+          show.format.toLowerCase().includes(needle) ||
+          show.language.toLowerCase().includes(needle) ||
+          show.genre.toLowerCase().includes(needle) ||
+          show.id.toLowerCase().includes(needle);
+        if (!matchesQuery) return false;
+      }
+
+      if (lang && lang !== 'all' && show.language.toLowerCase() !== lang) {
+        return false;
+      }
+      if (fmt && fmt !== 'all' && show.format.toLowerCase() !== fmt) {
+        return false;
+      }
+      if (gen && gen !== 'all' && show.genre.toLowerCase() !== gen) {
+        return false;
+      }
+      if (slot && slot !== 'all' && show.timeSlot.toLowerCase() !== slot) {
+        return false;
+      }
+      if (typeof maxPrice === 'number' && maxPrice > 0 && show.price > maxPrice) {
+        return false;
+      }
+
+      return true;
+    });
+  }
+
+  applyFiltersToUi(criteria: {
+    query?: string;
+    language?: string;
+    format?: string;
+    genre?: string;
+    timeSlot?: string;
+    maxPrice?: number;
+  }): void {
+    const matchOption = (options: readonly string[], raw?: string): string => {
+      if (!raw || !raw.trim()) return 'All';
+      const lower = raw.trim().toLowerCase();
+      return options.find((opt) => opt.toLowerCase() === lower) ?? 'All';
+    };
+
+    const slotLower = criteria.timeSlot?.trim().toLowerCase();
+    const matchedSlot =
+      TIME_SLOT_OPTIONS.find((opt) => opt.id.toLowerCase() === slotLower)?.id ?? 'All';
+
+    this.filters.set({
+      query: criteria.query?.trim() ?? '',
+      language: matchOption(LANGUAGE_OPTIONS, criteria.language),
+      format: matchOption(FORMAT_OPTIONS, criteria.format),
+      genre: matchOption(GENRE_OPTIONS, criteria.genre),
+      timeSlot: matchedSlot,
+    });
+    this.maxPriceFilter.set(
+      typeof criteria.maxPrice === 'number' && criteria.maxPrice > 0 ? criteria.maxPrice : null
+    );
+  }
+
+  /**
+   * Opens a selected movie into Page 2 -> Step 1 (Seat Selection).
+   */
+  async openMovie(showId: string): Promise<boolean> {
+    const ok = await this.selectShow(showId);
+    if (!ok) return false;
+    this.viewMode.set('booking');
+    this.bookingStep.set('seats');
+    return true;
+  }
+
+  backToMovies(): void {
+    this.cancelPaymentModal();
+    this.viewMode.set('movies');
+    this.bookingStep.set('seats');
+    this.statusMessage.set(null);
+  }
+
+  goToSeatsStep(): void {
+    this.cancelPaymentModal();
+    this.viewMode.set('booking');
+    this.bookingStep.set('seats');
+  }
+
+  goToPaymentStep(): void {
+    if (this.selectedSeatIds().length === 0) {
+      this.statusMessage.set({
+        kind: 'error',
+        text: 'Pick at least one seat on the map before moving to payment.',
+      });
+      return;
+    }
+    this.statusMessage.set(null);
+    this.viewMode.set('booking');
+    this.bookingStep.set('payment');
+  }
+
   async selectShow(showId: string): Promise<boolean> {
     const resolved = this.resolveShow(showId);
     if (!resolved) {
@@ -179,6 +380,7 @@ export class BookingStore {
     }
     if (resolved.id !== this.activeShowId()) {
       this.selectedSeatIds.set([]);
+      this.concessionQuantities.set({});
       this.lastBooking.set(null);
       this.statusMessage.set(null);
     }
@@ -282,6 +484,7 @@ export class BookingStore {
 
   /**
    * Existing domain logic for seat selection.
+   * Opens the selected movie to Step 1 (Seat Selection) and holds seats on the map.
    * Beat 3 wraps this method in a WebMCP `book_seats` tool with zero new seat-finding code.
    * Beat 4 uses `adjacentToCurrent: true` to read unsaved manual picks in the open tab.
    */
@@ -315,13 +518,19 @@ export class BookingStore {
         [...new Set(request.seatIds.map((id) => id.trim().toUpperCase()))]
       );
       if (normalized.length > 8) {
-        return this.failSelection(targetShow, 'Cannot select more than 8 seats in a single booking.');
+        return this.failSelection(
+          targetShow,
+          'Cannot select more than 8 seats in a single booking.'
+        );
       }
 
       for (const id of normalized) {
         const cell = seatLookup.get(id);
         if (!cell) {
-          return this.failSelection(targetShow, `Seat ${id} does not exist in ${targetShow.auditorium}.`);
+          return this.failSelection(
+            targetShow,
+            `Seat ${id} does not exist in ${targetShow.auditorium}.`
+          );
         }
         if (cell.status !== 'available') {
           return this.failSelection(targetShow, `Seat ${id} is already taken.`);
@@ -379,6 +588,8 @@ export class BookingStore {
 
   private applySelectedSeats(seatIds: string[], show: ShowSummary): void {
     this.lastBooking.set(null);
+    this.viewMode.set('booking');
+    this.bookingStep.set('seats');
     this.selectedSeatIds.set(seatIds);
     this.statusMessage.set({
       kind: 'info',
@@ -428,11 +639,9 @@ export class BookingStore {
       byRow.set(group.row, group.seats);
     }
 
-    // Pass 1: seats together without crossing an aisle
     const withoutAisle = this.searchRowBlocks(rowOrder, byRow, count, false);
     if (withoutAisle) return withoutAisle;
 
-    // Pass 2: allow spanning an aisle for larger groups
     return this.searchRowBlocks(rowOrder, byRow, count, true);
   }
 
@@ -478,7 +687,6 @@ export class BookingStore {
       byRow.set(group.row, group.seats);
     }
 
-    // Group existing picks by row, starting with the row that has the most selected seats
     const rowsRepresented = new Map<string, number[]>();
     for (const id of currentIds) {
       const row = id[0];
@@ -506,7 +714,11 @@ export class BookingStore {
         const candidates: { seat: SeatCell; sameSection: boolean; centerDistance: number }[] = [];
 
         const rightNeighbor = seatByCol.get(maxCol + 1);
-        if (rightNeighbor && rightNeighbor.status === 'available' && !chosenCols.has(rightNeighbor.number)) {
+        if (
+          rightNeighbor &&
+          rightNeighbor.status === 'available' &&
+          !chosenCols.has(rightNeighbor.number)
+        ) {
           candidates.push({
             seat: rightNeighbor,
             sameSection: sectionForColumn(rightNeighbor.number) === sectionForColumn(maxCol),
@@ -515,7 +727,11 @@ export class BookingStore {
         }
 
         const leftNeighbor = seatByCol.get(minCol - 1);
-        if (leftNeighbor && leftNeighbor.status === 'available' && !chosenCols.has(leftNeighbor.number)) {
+        if (
+          leftNeighbor &&
+          leftNeighbor.status === 'available' &&
+          !chosenCols.has(leftNeighbor.number)
+        ) {
           candidates.push({
             seat: leftNeighbor,
             sameSection: sectionForColumn(leftNeighbor.number) === sectionForColumn(minCol),
@@ -546,7 +762,7 @@ export class BookingStore {
   }
 
   /**
-   * Opens the app's own payment confirmation modal and resolves once the user confirms or cancels.
+   * Transitions to Step 2 (Payment) and awaits explicit user confirmation on the payment step/dialog.
    * Beat 5: "You signal, the browser confirms. And your own confirm step at payment stays exactly where it is."
    */
   requestPaymentConfirmation(): Promise<PaymentConfirmationOutcome> {
@@ -568,6 +784,8 @@ export class BookingStore {
       this.pendingPaymentResolver = null;
     }
 
+    this.viewMode.set('booking');
+    this.bookingStep.set('payment');
     this.paymentModalOpen.set(true);
     return new Promise<PaymentConfirmationOutcome>((resolve) => {
       this.pendingPaymentResolver = resolve;
@@ -575,14 +793,7 @@ export class BookingStore {
   }
 
   openPaymentModalFromUi(): void {
-    if (this.selectedSeatIds().length === 0) {
-      this.statusMessage.set({
-        kind: 'error',
-        text: 'Pick at least one seat on the map first.',
-      });
-      return;
-    }
-    this.paymentModalOpen.set(true);
+    this.goToPaymentStep();
   }
 
   cancelPaymentModal(): void {
@@ -655,7 +866,10 @@ export class BookingStore {
       return outcome;
     } catch (err) {
       const message =
-        err && typeof err === 'object' && 'error' in err && (err as { error?: { error?: string } }).error?.error
+        err &&
+        typeof err === 'object' &&
+        'error' in err &&
+        (err as { error?: { error?: string } }).error?.error
           ? (err as { error: { error: string } }).error.error
           : 'Could not complete booking. Please check seat availability.';
       this.statusMessage.set({ kind: 'error', text: message });
@@ -723,6 +937,9 @@ export class BookingStore {
           this.http.post<{ ok: boolean; shows: ShowSummary[] }>('/api/reset', {})
         );
         this.shows.set(res.shows);
+        this.viewMode.set('movies');
+        this.bookingStep.set('seats');
+        this.resetFilters();
         this.selectedSeatIds.set([]);
         this.concessionQuantities.set({});
         this.lastBooking.set(null);
@@ -730,7 +947,7 @@ export class BookingStore {
         await this.loadSeatsForShow('interstellar-2100');
         this.statusMessage.set({
           kind: 'info',
-          text: 'Demo state reset to initial tonight seat map.',
+          text: 'Demo reset to full 10-movie catalog and initial seat maps.',
         });
         return;
       } catch {
