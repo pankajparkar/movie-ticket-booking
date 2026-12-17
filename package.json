@@ -3,10 +3,13 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
+    "start": "node scripts/dev.mjs",
+    "start:web": "ng serve --proxy-config proxy.conf.json",
+    "start:api": "node server/mock-backend.mjs",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test --watch=false",
+    "eval": "node evals/book-seats.eval.mjs"
   },
   "private": true,
   "packageManager": "npm@11.20.0",
