@@ -106,5 +106,5 @@ To stage the live coding in **Beat 3** and **Beat 5**:
     ```bash
     npm run eval
     ```
-    *(Runs offline deterministically on stage, or live against Gemini when `GEMINI_API_KEY` is exported.)*
+    *(Runs offline deterministically on stage, or live against a local Ollama / OpenAI-compatible server via `EVAL_LLM_URL`.)*
 - **Land:** *"Test the tool like code. Eval the agent like a user."*

@@ -39,8 +39,8 @@ npm test
 # Agent tool-selection eval suite (offline baseline mode by default)
 npm run eval
 
-# Live Gemini model evaluation
-GEMINI_API_KEY=your_key npm run eval
+# Optional: live evaluation against a local Ollama / OpenAI-compatible endpoint
+EVAL_LLM_URL=http://127.0.0.1:11434/v1/chat/completions EVAL_LLM_MODEL=qwen2.5:7b npm run eval
 ```
 
 ## Stage Walkthrough
