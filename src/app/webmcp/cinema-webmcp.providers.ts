@@ -3,6 +3,7 @@ import {
   makeEnvironmentProviders,
   provideExperimentalWebMcpTools,
 } from '@angular/core';
+import { bookSeatsTool } from './book-seats.tool';
 import { confirmPaymentTool } from './confirm-payment.tool';
 import { searchShowsTool } from './search-shows.tool';
 
@@ -13,6 +14,7 @@ import { searchShowsTool } from './search-shows.tool';
 export function provideCinemaWebMcpTools(): EnvironmentProviders {
   return makeEnvironmentProviders([
     provideExperimentalWebMcpTools([searchShowsTool]),
+    provideExperimentalWebMcpTools([bookSeatsTool]),
     provideExperimentalWebMcpTools([confirmPaymentTool]),
   ]);
 }
