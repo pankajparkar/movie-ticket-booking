@@ -49,7 +49,7 @@ export class BookingStore {
   private pendingPaymentResolver: ((outcome: PaymentConfirmationOutcome) => void) | null = null;
 
   readonly loading = signal<boolean>(false);
-  readonly usingMockServer = signal<boolean>(true);
+  readonly usingMockServer = signal<boolean>(false);
   readonly user = signal<SessionUser>(FALLBACK_SESSION_USER);
   readonly shows = signal<ShowSummary[]>(buildFallbackShows(this.fallbackOccupied));
   readonly activeShowId = signal<string>('interstellar-2100');
@@ -156,6 +156,7 @@ export class BookingStore {
   }
 
   seedLocalFallbackState(): void {
+    this.usingMockServer.set(false);
     this.fallbackOccupied = this.createSeedOccupiedMap();
     this.user.set(FALLBACK_SESSION_USER);
     this.shows.set(buildFallbackShows(this.fallbackOccupied));

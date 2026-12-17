@@ -1,0 +1,140 @@
+import { DOCUMENT } from '@angular/common';
+import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { BookingStore } from '../services/booking.store';
+import { SelectSeatsResult } from '../models/cinema.models';
+import { bookSeatsTool } from './book-seats.tool';
+import { provideCinemaWebMcpTools } from './cinema-webmcp.providers';
+import { confirmPaymentTool } from './confirm-payment.tool';
+import { searchShowsTool } from './search-shows.tool';
+
+describe('WebMCP Cinema Tools (Beat 6 deterministic tests)', () => {
+  let store: BookingStore;
+  const options = { signal: new AbortController().signal };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    store = TestBed.inject(BookingStore);
+    store.seedLocalFallbackState();
+  });
+
+  it('holds three contiguous seats together in the same row for the 9:00 PM show (Beat 3)', async () => {
+    const result = (await TestBed.runInInjectionContext(() =>
+      bookSeatsTool.execute(
+        {
+          showId: 'interstellar-2100',
+          count: 3,
+        },
+        options
+      )
+    )) as SelectSeatsResult;
+
+    expect(result.ok).toBe(true);
+    expect(result.showId).toBe('interstellar-2100');
+    expect(result.selectedSeats).toEqual(['C4', 'C5', 'C6']);
+    expect(result.ticketsTotal).toBe(1050);
+    expect(store.selectedSeatIds()).toEqual(['C4', 'C5', 'C6']);
+  });
+
+  it('validates raw arguments inside execute because the browser does not enforce inputSchema (Beat 3)', async () => {
+    const zeroCount = (await TestBed.runInInjectionContext(() =>
+      bookSeatsTool.execute({ count: 0 }, options)
+    )) as { ok: boolean; error?: string };
+
+    expect(zeroCount.ok).toBe(false);
+    expect(zeroCount.error).toContain('between 1 and 8');
+
+    const wrongType = (await TestBed.runInInjectionContext(() =>
+      bookSeatsTool.execute({ count: 'three' as unknown as number }, options)
+    )) as { ok: boolean; error?: string };
+
+    expect(wrongType.ok).toBe(false);
+    expect(store.selectedSeatIds()).toEqual([]);
+  });
+
+  it('reads unsaved manual picks in the open tab and adds an adjacent seat (Beat 4)', async () => {
+    store.toggleSeat('D4');
+    store.toggleSeat('D5');
+    expect(store.selectedSeatIds()).toEqual(['D4', 'D5']);
+
+    const result = (await TestBed.runInInjectionContext(() =>
+      bookSeatsTool.execute(
+        {
+          adjacentToCurrent: true,
+          count: 1,
+        },
+        options
+      )
+    )) as SelectSeatsResult;
+
+    expect(result.ok).toBe(true);
+    expect(result.newlyAddedSeats).toEqual(['D6']);
+    expect(result.selectedSeats).toEqual(['D4', 'D5', 'D6']);
+    expect(result.user).toBe('Aarav Sharma');
+  });
+
+  it('declares Beat 5 security annotations and keeps the app payment confirmation gate intact', async () => {
+    expect(searchShowsTool.annotations).toEqual({
+      readOnlyHint: true,
+      untrustedContentHint: true,
+    });
+    expect(confirmPaymentTool.annotations).toEqual({
+      consequentialHint: true,
+    });
+
+    await store.selectSeats({ showId: 'interstellar-2100', count: 3 });
+
+    const pendingConfirmation = TestBed.runInInjectionContext(() =>
+      confirmPaymentTool.execute({}, options)
+    );
+
+    // App's own confirm modal opens and blocks payment until the user confirms
+    expect(store.paymentModalOpen()).toBe(true);
+    expect(store.lastBooking()).toBeNull();
+
+    await store.confirmPaymentInModal();
+    const outcome = (await pendingConfirmation) as {
+      ok: boolean;
+      confirmed: boolean;
+      booking: { seatIds: string[]; totalAmount: number } | null;
+    };
+
+    expect(outcome.ok).toBe(true);
+    expect(outcome.confirmed).toBe(true);
+    expect(outcome.booking?.seatIds).toEqual(['C4', 'C5', 'C6']);
+    expect(outcome.booking?.totalAmount).toBe(1050);
+  });
+
+  it('registers all 3 tools on document.modelContext and aborts signals when Angular injector destroys', () => {
+    const doc = TestBed.inject(DOCUMENT);
+    const registrations: { name: string; signal?: AbortSignal }[] = [];
+
+    const mockModelContext = {
+      registerTool: async (tool: { name: string }, regOptions?: { signal?: AbortSignal }) => {
+        registrations.push({ name: tool.name, signal: regOptions?.signal });
+      },
+    };
+
+    Object.defineProperty(doc, 'modelContext', {
+      value: mockModelContext,
+      configurable: true,
+    });
+
+    try {
+      const parentInjector = TestBed.inject(EnvironmentInjector);
+      const childInjector = createEnvironmentInjector([provideCinemaWebMcpTools()], parentInjector);
+
+      expect(registrations.map((r) => r.name)).toEqual([
+        'search_shows',
+        'book_seats',
+        'confirm_payment',
+      ]);
+      expect(registrations.every((r) => r.signal?.aborted === false)).toBe(true);
+
+      childInjector.destroy();
+      expect(registrations.every((r) => r.signal?.aborted === true)).toBe(true);
+    } finally {
+      Reflect.deleteProperty(doc, 'modelContext');
+    }
+  });
+});
