@@ -16,6 +16,7 @@ import {
   SessionUser,
   ShowSeatsPayload,
   ShowSummary,
+  ShowTimingOption,
 } from '../models/cinema.models';
 import {
   AUDITORIUM_ROWS,
@@ -25,6 +26,7 @@ import {
   buildFallbackSeats,
   buildFallbackShows,
 } from './fallback-cinema.data';
+import { buildShowTimingsForNow, formatCurrentClockTime } from './show-timings.util';
 
 const PRIME_ROW_ORDER = ['C', 'D', 'B', 'E', 'A', 'F'];
 
@@ -91,6 +93,7 @@ export class BookingStore {
   private readonly http = inject(HttpClient, { optional: true });
 
   private fallbackOccupied = this.createSeedOccupiedMap();
+  private occupiedByTimingId = new Map<string, Set<string>>();
   private fallbackBookingSeq = 8410;
   private toolCallSeq = 0;
   private pendingPaymentResolver: ((outcome: PaymentConfirmationOutcome) => void) | null = null;
@@ -98,15 +101,17 @@ export class BookingStore {
   readonly loading = signal<boolean>(false);
   readonly usingMockServer = signal<boolean>(false);
   readonly user = signal<SessionUser>(FALLBACK_SESSION_USER);
+  readonly referenceClock = signal<Date>(new Date());
   readonly shows = signal<ShowSummary[]>(buildFallbackShows(this.fallbackOccupied));
 
-  // Page 1 ('movies' catalog with filters) -> Page 2 ('booking' with 2 steps: 'seats' -> 'payment')
+  // Page 1 ('movies' catalog) -> Page 2 ('booking' with 4 steps: 'timing' -> 'seats' -> 'snacks' -> 'payment')
   readonly viewMode = signal<AppViewMode>('movies');
-  readonly bookingStep = signal<BookingStep>('seats');
+  readonly bookingStep = signal<BookingStep>('timing');
   readonly filters = signal<MovieFilters>({ ...DEFAULT_MOVIE_FILTERS });
   readonly maxPriceFilter = signal<number | null>(null);
 
   readonly activeShowId = signal<string>('interstellar-2100');
+  readonly selectedTimingId = signal<string | null>(null);
   readonly rows = signal<string[]>(AUDITORIUM_ROWS);
   readonly seats = signal<SeatCell[]>(
     buildFallbackSeats(this.fallbackOccupied.get('interstellar-2100') ?? new Set())
@@ -123,8 +128,39 @@ export class BookingStore {
   );
   readonly recentToolCalls = signal<AgentToolCallEntry[]>([]);
 
+  readonly currentClockLabel = computed(() => formatCurrentClockTime(this.referenceClock()));
+
   readonly activeShow = computed<ShowSummary | null>(
     () => this.shows().find((s) => s.id === this.activeShowId()) ?? this.shows()[0] ?? null
+  );
+
+  readonly activeShowTimings = computed<ShowTimingOption[]>(() => {
+    const show = this.activeShow();
+    if (!show) return [];
+    const counts = new Map<string, number>();
+    for (const [key, set] of this.occupiedByTimingId.entries()) {
+      counts.set(key, set.size);
+    }
+    return buildShowTimingsForNow(show, this.referenceClock(), counts);
+  });
+
+  readonly activeTiming = computed<ShowTimingOption | null>(() => {
+    const options = this.activeShowTimings();
+    if (options.length === 0) return null;
+    const chosenId = this.selectedTimingId();
+    if (chosenId) {
+      const exact = options.find((o) => o.id === chosenId && o.status !== 'past');
+      if (exact) return exact;
+    }
+    return options.find((o) => o.status === 'next') ?? options.find((o) => o.status !== 'past') ?? options[0];
+  });
+
+  readonly effectiveTicketPrice = computed(
+    () => this.activeTiming()?.price ?? this.activeShow()?.price ?? 0
+  );
+
+  readonly effectiveShowTime = computed(
+    () => this.activeTiming()?.time ?? this.activeShow()?.time ?? ''
   );
 
   readonly hasActiveFilters = computed(() => {
@@ -188,7 +224,7 @@ export class BookingStore {
   });
 
   readonly ticketsSubtotal = computed(
-    () => this.selectedSeatIds().length * (this.activeShow()?.price ?? 0)
+    () => this.selectedSeatIds().length * this.effectiveTicketPrice()
   );
 
   readonly concessionsSubtotal = computed(() =>
@@ -205,7 +241,20 @@ export class BookingStore {
     return map;
   }
 
+  refreshReferenceClock(now: Date = new Date()): void {
+    this.referenceClock.set(now);
+  }
+
+  getTimingsForShow(show: ShowSummary): ShowTimingOption[] {
+    const counts = new Map<string, number>();
+    for (const [key, set] of this.occupiedByTimingId.entries()) {
+      counts.set(key, set.size);
+    }
+    return buildShowTimingsForNow(show, this.referenceClock(), counts);
+  }
+
   async initialize(): Promise<void> {
+    this.refreshReferenceClock();
     if (!this.http) {
       this.usingMockServer.set(false);
       return;
@@ -227,7 +276,8 @@ export class BookingStore {
         concessionsRes.concessions.map((item, idx) => ({
           ...FALLBACK_CONCESSIONS[idx],
           ...item,
-          imageUrl: item.imageUrl || FALLBACK_CONCESSIONS[idx]?.imageUrl || '/posters/snack-popcorn.jpg',
+          imageUrl:
+            item.imageUrl || FALLBACK_CONCESSIONS[idx]?.imageUrl || '/posters/snack-popcorn.jpg',
         }))
       );
 
@@ -253,26 +303,31 @@ export class BookingStore {
       return {
         ...seedShow,
         ...fromApi,
-        // Always prefer canonical clean filter category/language/poster/timeSlot if running against an older un-restarted mock API
         genre: seedShow.genre,
         language: seedShow.language,
         posterUrl: seedShow.posterUrl,
-        timeSlot: inferTimeSlot(fromApi.time24 ?? seedShow.time24, fromApi.timeSlot ?? seedShow.timeSlot),
+        timeSlot: inferTimeSlot(
+          fromApi.time24 ?? seedShow.time24,
+          fromApi.timeSlot ?? seedShow.timeSlot
+        ),
       };
     });
   }
 
-  seedLocalFallbackState(): void {
+  seedLocalFallbackState(now: Date = new Date()): void {
     this.usingMockServer.set(false);
+    this.referenceClock.set(now);
     this.fallbackOccupied = this.createSeedOccupiedMap();
+    this.occupiedByTimingId.clear();
     this.user.set(FALLBACK_SESSION_USER);
     this.shows.set(buildFallbackShows(this.fallbackOccupied));
     this.concessions.set(FALLBACK_CONCESSIONS);
     this.viewMode.set('movies');
-    this.bookingStep.set('seats');
+    this.bookingStep.set('timing');
     this.filters.set({ ...DEFAULT_MOVIE_FILTERS });
     this.maxPriceFilter.set(null);
     this.activeShowId.set('interstellar-2100');
+    this.selectedTimingId.set(null);
     this.seats.set(
       buildFallbackSeats(this.fallbackOccupied.get('interstellar-2100') ?? new Set())
     );
@@ -285,10 +340,6 @@ export class BookingStore {
 
   updateFilter<K extends keyof MovieFilters>(key: K, value: MovieFilters[K]): void {
     this.filters.update((prev) => ({ ...prev, [key]: value }));
-  }
-
-  setMaxPriceFilter(maxPrice: number | null): void {
-    this.maxPriceFilter.set(maxPrice);
   }
 
   resetFilters(): void {
@@ -384,27 +435,136 @@ export class BookingStore {
   }
 
   /**
-   * Opens a selected movie into Page 2 -> Step 1 (Seat Selection).
+   * Opens a selected movie from Page 1 into Page 2 -> Step 1 (Show Timing).
    */
-  async openMovie(showId: string): Promise<boolean> {
+  async openMovie(showId: string, targetShowTime?: string): Promise<boolean> {
+    this.refreshReferenceClock();
     const ok = await this.selectShow(showId);
     if (!ok) return false;
+
+    this.viewMode.set('booking');
+
+    if (targetShowTime) {
+      const matched = this.resolveTimingForActiveShow(targetShowTime);
+      if (matched) {
+        this.chooseShowTiming(matched.id);
+        return true;
+      }
+    }
+
+    const defaultTiming = this.activeTiming();
+    this.selectedTimingId.set(defaultTiming?.id ?? null);
+    this.bookingStep.set('timing');
+    return true;
+  }
+
+  chooseShowTiming(timingId: string): boolean {
+    const option = this.activeShowTimings().find((t) => t.id === timingId);
+    if (!option || option.status === 'past') {
+      return false;
+    }
+
+    const changed = this.selectedTimingId() !== option.id;
+    this.selectedTimingId.set(option.id);
+    if (changed) {
+      this.selectedSeatIds.set([]);
+      this.lastBooking.set(null);
+      this.statusMessage.set(null);
+      this.syncSeatsForActiveTiming();
+    }
+
     this.viewMode.set('booking');
     this.bookingStep.set('seats');
     return true;
   }
 
+  private resolveTimingForActiveShow(timeHint?: string): ShowTimingOption | null {
+    const options = this.activeShowTimings().filter((o) => o.status !== 'past');
+    if (options.length === 0) return null;
+    if (!timeHint || !timeHint.trim()) {
+      return this.activeTiming();
+    }
+
+    const needle = timeHint.trim().toLowerCase();
+    const compactNeedle = needle.replace(/\s+/g, '');
+
+    if (needle === 'next' || needle.includes('next')) {
+      return options.find((o) => o.status === 'next') ?? options[0];
+    }
+
+    for (const opt of options) {
+      const compactOpt = opt.time.toLowerCase().replace(/\s+/g, '');
+      const hourPart = opt.time.split(':')[0]?.toLowerCase() ?? '';
+      const period = opt.time.toLowerCase().includes('pm') ? 'pm' : 'am';
+      if (
+        opt.id.toLowerCase() === needle ||
+        opt.time.toLowerCase().includes(needle) ||
+        opt.time24.includes(needle) ||
+        compactOpt.includes(compactNeedle) ||
+        compactNeedle.includes(`${hourPart}${period}`) ||
+        compactNeedle.includes(`${hourPart}:00${period}`)
+      ) {
+        return opt;
+      }
+    }
+
+    // If hint was a movie ID/title containing a 4-digit 24h suffix like "interstellar-2100", match "21:00"
+    const suffixMatch = needle.match(/-(\d{2})(\d{2})$/);
+    if (suffixMatch) {
+      const hhmm = `${suffixMatch[1]}:${suffixMatch[2]}`;
+      const bySuffix = options.find((o) => o.time24 === hhmm);
+      if (bySuffix) return bySuffix;
+    }
+
+    return null;
+  }
+
+  private syncSeatsForActiveTiming(): void {
+    const showId = this.activeShowId();
+    const timingId = this.selectedTimingId();
+    if (timingId && this.occupiedByTimingId.has(timingId)) {
+      this.seats.set(buildFallbackSeats(this.occupiedByTimingId.get(timingId)!));
+      return;
+    }
+    const baseOccupied = this.fallbackOccupied.get(showId) ?? new Set();
+    this.seats.set(buildFallbackSeats(baseOccupied));
+  }
+
   backToMovies(): void {
     this.cancelPaymentModal();
     this.viewMode.set('movies');
-    this.bookingStep.set('seats');
+    this.bookingStep.set('timing');
     this.statusMessage.set(null);
+  }
+
+  goToTimingStep(): void {
+    this.cancelPaymentModal();
+    this.viewMode.set('booking');
+    this.bookingStep.set('timing');
   }
 
   goToSeatsStep(): void {
     this.cancelPaymentModal();
+    if (!this.selectedTimingId()) {
+      const def = this.activeTiming();
+      if (def) this.selectedTimingId.set(def.id);
+    }
     this.viewMode.set('booking');
     this.bookingStep.set('seats');
+  }
+
+  goToSnacksStep(): void {
+    if (this.selectedSeatIds().length === 0) {
+      this.statusMessage.set({
+        kind: 'error',
+        text: 'Pick at least one seat on the map before continuing.',
+      });
+      return;
+    }
+    this.cancelPaymentModal();
+    this.statusMessage.set(null);
+    this.viewMode.set('booking');
+    this.bookingStep.set('snacks');
   }
 
   goToPaymentStep(): void {
@@ -427,6 +587,7 @@ export class BookingStore {
     }
     if (resolved.id !== this.activeShowId()) {
       this.selectedSeatIds.set([]);
+      this.selectedTimingId.set(null);
       this.concessionQuantities.set({});
       this.lastBooking.set(null);
       this.statusMessage.set(null);
@@ -444,6 +605,10 @@ export class BookingStore {
         );
         this.rows.set(payload.rows);
         this.seats.set(payload.seats);
+        const occupiedIds = new Set(
+          payload.seats.filter((s) => s.status === 'occupied').map((s) => s.id)
+        );
+        this.fallbackOccupied.set(showId, occupiedIds);
         this.shows.update((list) =>
           list.map((s) =>
             s.id === payload.show.id
@@ -457,7 +622,7 @@ export class BookingStore {
         );
         return;
       } catch {
-        // Fall back to in-memory seat map for newly added shows if mock server wasn't restarted yet
+        // Fall back to in-memory seat map if mock server doesn't have this show loaded
       }
     }
 
@@ -539,7 +704,7 @@ export class BookingStore {
 
   /**
    * Existing domain logic for seat selection.
-   * Opens the selected movie to Step 1 (Seat Selection) and holds seats on the map.
+   * Selects the matching upcoming show timing, opens Step 2 (Seat Selection), and holds seats.
    * Beat 3 wraps this method in a WebMCP `book_seats` tool with zero new seat-finding code.
    * Beat 4 uses `adjacentToCurrent: true` to read unsaved manual picks in the open tab.
    */
@@ -551,7 +716,7 @@ export class BookingStore {
         error: `No tonight screening matched "${request.showId}".`,
         showId: this.activeShowId(),
         showTitle: this.activeShow()?.title ?? '',
-        showTime: this.activeShow()?.time ?? '',
+        showTime: this.effectiveShowTime(),
         selectedSeats: this.selectedSeatIds(),
         newlyAddedSeats: [],
         ticketsTotal: this.ticketsSubtotal(),
@@ -562,6 +727,18 @@ export class BookingStore {
     const switchingShows = targetShow.id !== this.activeShowId();
     if (switchingShows) {
       await this.selectShow(targetShow.id);
+    }
+
+    // Resolve and apply the requested or default upcoming show timing
+    const timingHint = request.showTime ?? request.showId;
+    const matchedTiming = this.resolveTimingForActiveShow(timingHint) ?? this.activeTiming();
+    if (matchedTiming) {
+      const timingChanged =
+        this.selectedTimingId() !== null && this.selectedTimingId() !== matchedTiming.id;
+      this.selectedTimingId.set(matchedTiming.id);
+      if (timingChanged && !request.adjacentToCurrent) {
+        this.syncSeatsForActiveTiming();
+      }
     }
 
     const previousSelection = switchingShows ? [] : this.selectedSeatIds();
@@ -633,7 +810,7 @@ export class BookingStore {
     if (!contiguous) {
       return this.failSelection(
         targetShow,
-        `No block of ${count} seats together is available for ${targetShow.title} (${targetShow.time}).`
+        `No block of ${count} seats together is available for ${targetShow.title} (${this.effectiveShowTime()}).`
       );
     }
 
@@ -648,7 +825,7 @@ export class BookingStore {
     this.selectedSeatIds.set(seatIds);
     this.statusMessage.set({
       kind: 'info',
-      text: `Held ${seatIds.join(', ')} for ${show.title} · ${show.time}`,
+      text: `Held ${seatIds.join(', ')} for ${show.title} · ${this.effectiveShowTime()}`,
     });
   }
 
@@ -661,10 +838,10 @@ export class BookingStore {
       ok: true,
       showId: show.id,
       showTitle: show.title,
-      showTime: show.time,
+      showTime: this.effectiveShowTime(),
       selectedSeats,
       newlyAddedSeats,
-      ticketsTotal: selectedSeats.length * show.price,
+      ticketsTotal: selectedSeats.length * this.effectiveTicketPrice(),
       user: this.user().name,
     };
   }
@@ -676,7 +853,7 @@ export class BookingStore {
       error,
       showId: show.id,
       showTitle: show.title,
-      showTime: show.time,
+      showTime: this.effectiveShowTime(),
       selectedSeats: this.selectedSeatIds(),
       newlyAddedSeats: [],
       ticketsTotal: this.ticketsSubtotal(),
@@ -817,7 +994,7 @@ export class BookingStore {
   }
 
   /**
-   * Transitions to Step 2 (Payment) and awaits explicit user confirmation on the payment step/dialog.
+   * Transitions to Step 4 (Payment) and awaits explicit user confirmation.
    * Beat 5: "You signal, the browser confirms. And your own confirm step at payment stays exactly where it is."
    */
   requestPaymentConfirmation(): Promise<PaymentConfirmationOutcome> {
@@ -882,6 +1059,8 @@ export class BookingStore {
         quantity: line.quantity,
       }));
 
+      const chosenTime = this.effectiveShowTime();
+      const unitPrice = this.effectiveTicketPrice();
       let confirmedBooking: ConfirmedBooking;
 
       if (this.http && this.usingMockServer()) {
@@ -892,15 +1071,18 @@ export class BookingStore {
             show: ShowSummary;
           }>('/api/bookings', {
             showId: show.id,
+            showTime: chosenTime,
+            unitPrice,
             seatIds,
             concessions: concessionsPayload,
           })
         );
         confirmedBooking = res.booking;
         this.seats.set(res.seats);
-        this.shows.update((list) => list.map((s) => (s.id === res.show.id ? res.show : s)));
+        this.recordTimingOccupiedSeats(show.id, seatIds);
+        this.shows.update((list) => list.map((s) => (s.id === res.show.id ? { ...s, availableSeats: res.show.availableSeats } : s)));
       } else {
-        confirmedBooking = this.commitLocalFallbackBooking(show, seatIds);
+        confirmedBooking = this.commitLocalFallbackBooking(show, seatIds, chosenTime, unitPrice);
       }
 
       this.selectedSeatIds.set([]);
@@ -909,7 +1091,7 @@ export class BookingStore {
       this.paymentModalOpen.set(false);
       this.statusMessage.set({
         kind: 'success',
-        text: `Booking ${confirmedBooking.bookingRef} confirmed for ${confirmedBooking.seatIds.join(', ')}.`,
+        text: `Booking ${confirmedBooking.bookingRef} confirmed for ${confirmedBooking.seatIds.join(', ')} (${confirmedBooking.showTime}).`,
       });
 
       const outcome: PaymentConfirmationOutcome = {
@@ -939,6 +1121,18 @@ export class BookingStore {
     }
   }
 
+  private recordTimingOccupiedSeats(showId: string, seatIds: string[]): void {
+    const timingId = this.selectedTimingId();
+    if (!timingId) return;
+    const base =
+      this.occupiedByTimingId.get(timingId) ??
+      new Set(this.fallbackOccupied.get(showId) ?? new Set());
+    for (const id of seatIds) {
+      base.add(id);
+    }
+    this.occupiedByTimingId.set(timingId, base);
+  }
+
   private finishPaymentPromise(outcome: PaymentConfirmationOutcome): void {
     if (this.pendingPaymentResolver) {
       const resolve = this.pendingPaymentResolver;
@@ -947,12 +1141,18 @@ export class BookingStore {
     }
   }
 
-  private commitLocalFallbackBooking(show: ShowSummary, seatIds: string[]): ConfirmedBooking {
+  private commitLocalFallbackBooking(
+    show: ShowSummary,
+    seatIds: string[],
+    chosenTime: string,
+    unitPrice: number
+  ): ConfirmedBooking {
     const occupied = this.fallbackOccupied.get(show.id) ?? new Set<string>();
     for (const id of seatIds) {
       occupied.add(id);
     }
     this.fallbackOccupied.set(show.id, occupied);
+    this.recordTimingOccupiedSeats(show.id, seatIds);
     this.seats.set(buildFallbackSeats(occupied));
     this.shows.set(buildFallbackShows(this.fallbackOccupied));
 
@@ -964,14 +1164,14 @@ export class BookingStore {
       quantity: line.quantity,
       lineTotal: line.lineTotal,
     }));
-    const ticketsTotal = seatIds.length * show.price;
+    const ticketsTotal = seatIds.length * unitPrice;
     const concessionsTotal = concessions.reduce((s, c) => s + c.lineTotal, 0);
 
     return {
       bookingRef: `MDR-${this.fallbackBookingSeq}`,
       showId: show.id,
       showTitle: show.title,
-      showTime: show.time,
+      showTime: chosenTime,
       auditorium: show.auditorium,
       seatIds,
       concessions,
@@ -986,6 +1186,8 @@ export class BookingStore {
 
   async resetDemo(): Promise<void> {
     this.cancelPaymentModal();
+    this.refreshReferenceClock();
+    this.occupiedByTimingId.clear();
     if (this.http && this.usingMockServer()) {
       try {
         const res = await firstValueFrom(
@@ -993,8 +1195,9 @@ export class BookingStore {
         );
         this.shows.set(this.normalizeAndMergeShows(res.shows));
         this.viewMode.set('movies');
-        this.bookingStep.set('seats');
+        this.bookingStep.set('timing');
         this.resetFilters();
+        this.selectedTimingId.set(null);
         this.selectedSeatIds.set([]);
         this.concessionQuantities.set({});
         this.lastBooking.set(null);
@@ -1002,7 +1205,7 @@ export class BookingStore {
         await this.loadSeatsForShow('interstellar-2100');
         this.statusMessage.set({
           kind: 'info',
-          text: 'Demo reset to full 10-movie catalog and initial seat maps.',
+          text: 'Demo reset to full 10-movie catalog and live current-time timings.',
         });
         return;
       } catch {

@@ -7,7 +7,12 @@ export const BOOK_SEATS_SCHEMA = {
     showId: {
       type: 'string',
       description:
-        'Screening ID (e.g. "interstellar-2100") or showtime/title (e.g. "9:00 PM"). Omit to use the screening currently open on screen.',
+        'Screening ID (e.g. "interstellar-2100") or movie title/showtime (e.g. "Interstellar", "9:00 PM"). Omit to use the movie currently open on screen.',
+    },
+    showTime: {
+      type: 'string',
+      description:
+        'Optional upcoming show timing based on current time (e.g. "next", "9:00 PM", "6:00 PM"). Defaults to the selected or nearest upcoming timing.',
     },
     count: {
       type: 'number',
@@ -39,7 +44,7 @@ export const bookSeatsTool: WebMcpToolDescriptor<typeof BOOK_SEATS_SCHEMA> = {
   name: 'book_seats',
   title: 'Book Seats Together',
   description:
-    'Hold contiguous seats together on the cinema seat map in the user’s open tab, or add adjacent seats next to seats already picked by hand.',
+    'Select an upcoming show timing and hold contiguous seats together on the cinema seat map in the user’s open tab, or add adjacent seats next to seats already picked by hand.',
   inputSchema: BOOK_SEATS_SCHEMA,
   execute: async (rawInput) => {
     const store = inject(BookingStore);
@@ -56,6 +61,10 @@ export const bookSeatsTool: WebMcpToolDescriptor<typeof BOOK_SEATS_SCHEMA> = {
       return { ok: false, error: 'Invalid "showId": expected a string.' };
     }
 
+    if (rawInput.showTime !== undefined && typeof rawInput.showTime !== 'string') {
+      return { ok: false, error: 'Invalid "showTime": expected a string.' };
+    }
+
     if (
       rawInput.adjacentToCurrent !== undefined &&
       typeof rawInput.adjacentToCurrent !== 'boolean'
@@ -64,7 +73,10 @@ export const bookSeatsTool: WebMcpToolDescriptor<typeof BOOK_SEATS_SCHEMA> = {
     }
 
     if (rawInput.preferredRow !== undefined) {
-      if (typeof rawInput.preferredRow !== 'string' || !ROW_PATTERN.test(rawInput.preferredRow.trim())) {
+      if (
+        typeof rawInput.preferredRow !== 'string' ||
+        !ROW_PATTERN.test(rawInput.preferredRow.trim())
+      ) {
         return { ok: false, error: 'Invalid "preferredRow": expected a row letter A through F.' };
       }
     }
@@ -108,6 +120,7 @@ export const bookSeatsTool: WebMcpToolDescriptor<typeof BOOK_SEATS_SCHEMA> = {
 
     const result = await store.selectSeats({
       showId: rawInput.showId,
+      showTime: rawInput.showTime,
       count: rawInput.count ?? (isAdjacentAdd ? 1 : undefined),
       adjacentToCurrent: isAdjacentAdd,
       preferredRow: rawInput.preferredRow,

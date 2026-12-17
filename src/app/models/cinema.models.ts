@@ -21,6 +21,21 @@ export interface AudienceReview {
 
 export type TimeSlot = 'evening' | 'prime' | 'late';
 
+export type ShowTimingStatus = 'past' | 'next' | 'upcoming';
+
+export interface ShowTimingOption {
+  id: string;
+  time: string;
+  time24: string;
+  label: string;
+  relativeBadge: string;
+  auditorium: string;
+  format: string;
+  price: number;
+  availableSeats: number;
+  status: ShowTimingStatus;
+}
+
 export interface ShowSummary {
   id: string;
   title: string;
@@ -51,7 +66,7 @@ export interface MovieFilters {
 }
 
 export type AppViewMode = 'movies' | 'booking';
-export type BookingStep = 'seats' | 'payment';
+export type BookingStep = 'timing' | 'seats' | 'snacks' | 'payment';
 
 export type SeatStatus = 'available' | 'occupied';
 
@@ -108,6 +123,7 @@ export interface ConfirmedBooking {
 
 export interface SelectSeatsRequest {
   showId?: string;
+  showTime?: string;
   count?: number;
   seatIds?: string[];
   adjacentToCurrent?: boolean;

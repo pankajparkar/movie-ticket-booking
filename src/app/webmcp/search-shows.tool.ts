@@ -12,17 +12,17 @@ export const SEARCH_SHOWS_SCHEMA = {
     language: {
       type: 'string',
       enum: ['All', 'Tamil', 'English', 'Malayalam', 'Hindi'],
-      description: 'Filter tonight’s movies by audio language.',
+      description: 'Filter movies by audio language.',
     },
     format: {
       type: 'string',
       enum: ['All', 'IMAX', 'Dolby Atmos', '4K Laser', '3D'],
-      description: 'Filter tonight’s movies by projection/sound format.',
+      description: 'Filter movies by projection/sound format.',
     },
     genre: {
       type: 'string',
       enum: ['All', 'Action', 'Sci-Fi', 'Thriller', 'Animation', 'Drama', 'Comedy'],
-      description: 'Filter tonight’s movies by genre.',
+      description: 'Filter movies by category/genre.',
     },
     timeSlot: {
       type: 'string',
@@ -42,7 +42,12 @@ export const SEARCH_SHOWS_SCHEMA = {
     openShowId: {
       type: 'string',
       description:
-        'Optional show ID or title to open directly onto the movie’s Seat Selection step.',
+        'Optional show ID or title to open directly (opens Step 1: Show Timing, or Step 2: Seat Selection when showTime is also provided).',
+    },
+    showTime: {
+      type: 'string',
+      description:
+        'Optional upcoming show timing to select when opening a movie (e.g. "next", "9:00 PM").',
     },
     includeReviews: {
       type: 'boolean',
@@ -53,9 +58,9 @@ export const SEARCH_SHOWS_SCHEMA = {
 
 export const searchShowsTool: WebMcpToolDescriptor<typeof SEARCH_SHOWS_SCHEMA> = {
   name: 'search_shows',
-  title: 'Search & Filter Tonight Movies',
+  title: 'Search & Filter Movies and Live Show Timings',
   description:
-    'Search and filter tonight’s 10 movie screenings by title, language, format, genre, showtime window, or price, optionally updating the UI filter bar or opening a movie’s seat map, and returning open seat counts plus audience reviews.',
+    'Search and filter the 10-movie lineup by title, category/genre, language, format, or price, returning live upcoming show timings based on current clock time, open seat counts, and audience reviews.',
   inputSchema: SEARCH_SHOWS_SCHEMA,
   annotations: {
     readOnlyHint: true,
@@ -65,7 +70,15 @@ export const searchShowsTool: WebMcpToolDescriptor<typeof SEARCH_SHOWS_SCHEMA> =
     const store = inject(BookingStore);
     const input = rawInput && typeof rawInput === 'object' ? rawInput : {};
 
-    const stringFields = ['query', 'language', 'format', 'genre', 'timeSlot', 'openShowId'] as const;
+    const stringFields = [
+      'query',
+      'language',
+      'format',
+      'genre',
+      'timeSlot',
+      'openShowId',
+      'showTime',
+    ] as const;
     for (const field of stringFields) {
       if (input[field] !== undefined && typeof input[field] !== 'string') {
         return { ok: false, error: `Invalid "${field}": expected a string.` };
@@ -112,7 +125,7 @@ export const searchShowsTool: WebMcpToolDescriptor<typeof SEARCH_SHOWS_SCHEMA> =
     }
 
     if (input.openShowId) {
-      const opened = await store.openMovie(input.openShowId);
+      const opened = await store.openMovie(input.openShowId, input.showTime);
       if (!opened) {
         return {
           ok: false,
@@ -122,20 +135,34 @@ export const searchShowsTool: WebMcpToolDescriptor<typeof SEARCH_SHOWS_SCHEMA> =
     }
 
     const includeReviews = input.includeReviews ?? true;
-    const matchingShows = store.filterShowsList(criteria).map((show) => ({
-      id: show.id,
-      title: show.title,
-      language: show.language,
-      genre: show.genre,
-      time: show.time,
-      time24: show.time24,
-      timeSlot: show.timeSlot,
-      auditorium: show.auditorium,
-      format: show.format,
-      pricePerSeat: show.price,
-      availableSeats: show.availableSeats,
-      reviews: includeReviews ? show.reviews : undefined,
-    }));
+    const matchingShows = store.filterShowsList(criteria).map((show) => {
+      const timings = store
+        .getTimingsForShow(show)
+        .filter((t) => t.status !== 'past')
+        .map((t) => ({
+          id: t.id,
+          time: t.time,
+          time24: t.time24,
+          status: t.status,
+          badge: t.relativeBadge,
+          price: t.price,
+          availableSeats: t.availableSeats,
+        }));
+
+      return {
+        id: show.id,
+        title: show.title,
+        language: show.language,
+        genre: show.genre,
+        primeTime: show.time,
+        upcomingTimings: timings,
+        auditorium: show.auditorium,
+        format: show.format,
+        pricePerSeat: show.price,
+        availableSeats: show.availableSeats,
+        reviews: includeReviews ? show.reviews : undefined,
+      };
+    });
 
     const summaryParts = [
       input.language && input.language !== 'All' ? input.language : '',
@@ -149,18 +176,20 @@ export const searchShowsTool: WebMcpToolDescriptor<typeof SEARCH_SHOWS_SCHEMA> =
     store.recordToolCall(
       'search_shows',
       input.openShowId
-        ? `Opened ${store.activeShow()?.title} seat map`
+        ? `Opened ${store.activeShow()?.title} (${store.bookingStep()})`
         : summaryParts.length > 0
           ? `Filtered (${summaryParts.join(' · ')}) → ${matchingShows.length} movie(s)`
-          : `Listed all ${matchingShows.length} tonight movies`
+          : `Listed all ${matchingShows.length} movies + upcoming timings`
     );
 
     return {
       ok: true,
+      currentLocalTime: store.currentClockLabel(),
       signedInUser: store.user().name,
       currentView: store.viewMode(),
       currentStep: store.viewMode() === 'booking' ? store.bookingStep() : null,
       activeShowId: store.activeShowId(),
+      selectedShowTime: store.effectiveShowTime(),
       currentlySelectedSeatsInTab: store.selectedSeatIds(),
       activeFilters: store.filters(),
       availableConcessions: store.concessions().map((c) => ({

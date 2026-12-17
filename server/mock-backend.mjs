@@ -622,6 +622,8 @@ export function createMockServer() {
       try {
         const body = await readJsonBody(req);
         const showId = typeof body.showId === 'string' ? body.showId : '';
+        const requestedTime = typeof body.showTime === 'string' && body.showTime.trim() ? body.showTime.trim() : '';
+        const requestedPrice = Number(body.unitPrice || 0);
         const seatIds = Array.isArray(body.seatIds) ? body.seatIds : [];
         const concessionItems = Array.isArray(body.concessions) ? body.concessions : [];
 
@@ -685,14 +687,15 @@ export function createMockServer() {
           occupied.add(seatId);
         }
 
-        const ticketsTotal = uniqueSeats.length * show.price;
+        const unitPrice = requestedPrice > 0 ? requestedPrice : show.price;
+        const ticketsTotal = uniqueSeats.length * unitPrice;
         const totalAmount = ticketsTotal + concessionsTotal;
         state.nextBookingSeq += 1;
         const booking = {
           bookingRef: `MDR-${state.nextBookingSeq}`,
           showId: show.id,
           showTitle: show.title,
-          showTime: show.time,
+          showTime: requestedTime || show.time,
           auditorium: show.auditorium,
           seatIds: uniqueSeats,
           concessions: resolvedConcessions,
