@@ -1,6 +1,6 @@
 # Stage Runbook — Making Websites AI-Ready with WebMCP (25-Min Talk)
 
-This guide maps **Rialto Cinema** directly to Beats 1–6 of the talk agenda.
+This guide maps **Madurai Cinema** directly to Beats 1–6 of the talk agenda.
 
 ---
 

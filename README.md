@@ -1,4 +1,4 @@
-# Rialto Cinema — Angular 22 + WebMCP Talk Demo
+# Madurai Cinema — Angular 22 + WebMCP Talk Demo
 
 Demo application for **"Making Websites AI-Ready with WebMCP"** (25-minute talk).
 Built with **Angular 22** (zoneless signals, standalone `OnPush` components, and `@angular/core` experimental WebMCP DI integration) plus a zero-dependency Node mock backend.

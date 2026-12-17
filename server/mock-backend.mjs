@@ -426,7 +426,7 @@ export function createMockServer() {
         const totalAmount = ticketsTotal + concessionsTotal;
         state.nextBookingSeq += 1;
         const booking = {
-          bookingRef: `RLT-${state.nextBookingSeq}`,
+          bookingRef: `MDR-${state.nextBookingSeq}`,
           showId: show.id,
           showTitle: show.title,
           showTime: show.time,

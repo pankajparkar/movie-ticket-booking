@@ -7,7 +7,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "rialto-cinema": {
+    "madurai-cinema": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -68,10 +68,10 @@
           },
           "configurations": {
             "production": {
-              "buildTarget": "rialto-cinema:build:production"
+              "buildTarget": "madurai-cinema:build:production"
             },
             "development": {
-              "buildTarget": "rialto-cinema:build:development"
+              "buildTarget": "madurai-cinema:build:development"
             }
           },
           "defaultConfiguration": "development"

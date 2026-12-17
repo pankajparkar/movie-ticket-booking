@@ -699,7 +699,7 @@ export class BookingStore {
     const concessionsTotal = concessions.reduce((s, c) => s + c.lineTotal, 0);
 
     return {
-      bookingRef: `RLT-${this.fallbackBookingSeq}`,
+      bookingRef: `MDR-${this.fallbackBookingSeq}`,
       showId: show.id,
       showTitle: show.title,
       showTime: show.time,

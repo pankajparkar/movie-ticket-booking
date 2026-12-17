@@ -8,12 +8,12 @@ describe('App', () => {
     }).compileComponents();
   });
 
-  it('renders Rialto Cinema header, active screening, and logged-in user session', async () => {
+  it('renders Madurai Cinema header, active screening, and logged-in user session', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.querySelector('.brand-name')?.textContent).toContain('Rialto Cinema');
+    expect(compiled.querySelector('.brand-name')?.textContent).toContain('Madurai Cinema');
     expect(compiled.querySelector('.user-name')?.textContent).toContain('Aarav Sharma');
     expect(compiled.querySelector('.movie-heading')?.textContent).toContain('Interstellar');
   });
