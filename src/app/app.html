@@ -4,7 +4,7 @@
       <span class="ticket-mark" aria-hidden="true">M</span>
       <div>
         <span class="brand-name">Madurai Cinema</span>
-        <span class="brand-sub">Anna Nagar Multiplex · Tonight's Lineup</span>
+        <span class="brand-sub">Anna Nagar Multiplex · Live Showtimes</span>
       </div>
     </button>
 
@@ -79,37 +79,52 @@
   } @else if (store.activeShow(); as activeShow) {
     <main class="movie-booking-page">
       <div class="movie-stage-header">
-        <div class="movie-header-left">
-          <button type="button" class="back-btn" (click)="returnToCatalog()">
-            ← All Movies
-          </button>
+        <div class="movie-header-top">
+          <div class="movie-header-left">
+            <button type="button" class="back-btn" (click)="returnToCatalog()">
+              ← All Movies
+            </button>
 
-          <div class="opened-movie-info">
-            <img
-              class="opened-poster"
-              [src]="activeShow.posterUrl"
-              [alt]="activeShow.title + ' poster'"
-            />
-            <div>
-              <h1 class="movie-heading">{{ activeShow.title }}</h1>
-              <p class="movie-subline">
-                <strong>{{ activeShow.time }}</strong> · {{ activeShow.auditorium }} ·
-                {{ activeShow.language }} · {{ activeShow.duration }}
-              </p>
-              <button
-                type="button"
-                class="reviews-pill"
-                [attr.aria-expanded]="reviewsOpen()"
-                (click)="toggleReviews()"
-              >
-                ★ {{ activeShow.rating }} · {{ activeShow.reviews.length }} audience reviews
-                <span>{{ reviewsOpen() ? '(Hide)' : '(Read)' }}</span>
-              </button>
+            <div class="opened-movie-info">
+              <img
+                class="opened-poster"
+                [src]="activeShow.posterUrl"
+                [alt]="activeShow.title + ' poster'"
+              />
+              <div>
+                <h1 class="movie-heading">{{ activeShow.title }}</h1>
+                <p class="movie-subline">
+                  <strong>{{ store.effectiveShowTime() }}</strong> · {{ activeShow.auditorium }} ·
+                  {{ activeShow.language }} · {{ activeShow.duration }}
+                </p>
+                <button
+                  type="button"
+                  class="reviews-pill"
+                  [attr.aria-expanded]="reviewsOpen()"
+                  (click)="toggleReviews()"
+                >
+                  ★ {{ activeShow.rating }} · {{ activeShow.reviews.length }} audience reviews
+                  <span>{{ reviewsOpen() ? '(Hide)' : '(Read)' }}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
 
-        <nav class="two-step-tabs" aria-label="Booking steps">
+        <nav class="four-step-tabs" aria-label="Booking steps">
+          <button
+            type="button"
+            class="step-tab"
+            [class.active]="store.bookingStep() === 'timing'"
+            [class.completed]="store.bookingStep() !== 'timing'"
+            (click)="store.goToTimingStep()"
+          >
+            <span class="tab-index">1</span>
+            <span>Show Timing</span>
+          </button>
+
+          <span class="tab-connector" aria-hidden="true"></span>
+
           <button
             type="button"
             class="step-tab"
@@ -117,8 +132,22 @@
             [class.completed]="store.selectedSeatIds().length > 0 || !!store.lastBooking()"
             (click)="store.goToSeatsStep()"
           >
-            <span class="tab-index">1</span>
+            <span class="tab-index">2</span>
             <span>Seat Selection</span>
+          </button>
+
+          <span class="tab-connector" aria-hidden="true"></span>
+
+          <button
+            type="button"
+            class="step-tab"
+            [class.active]="store.bookingStep() === 'snacks'"
+            [class.completed]="store.bookingStep() === 'payment' || !!store.lastBooking()"
+            [disabled]="store.selectedSeatIds().length === 0 && !store.lastBooking()"
+            (click)="store.goToSnacksStep()"
+          >
+            <span class="tab-index">3</span>
+            <span>Add Cinema Snacks</span>
           </button>
 
           <span class="tab-connector" aria-hidden="true"></span>
@@ -131,7 +160,7 @@
             [disabled]="store.selectedSeatIds().length === 0 && !store.lastBooking()"
             (click)="store.goToPaymentStep()"
           >
-            <span class="tab-index">2</span>
+            <span class="tab-index">4</span>
             <span>Payment</span>
           </button>
         </nav>
@@ -156,36 +185,67 @@
         </section>
       }
 
-      @if (store.bookingStep() === 'seats') {
-        <app-seat-map
-          [show]="activeShow"
-          [rows]="store.seatsByRow()"
-          [selectedIds]="store.selectedSeatIds()"
-          [selectedSet]="store.selectedSeatSet()"
-          [ticketsSubtotal]="store.ticketsSubtotal()"
-          (seatToggled)="store.toggleSeat($event)"
-          (selectionCleared)="store.clearSelectedSeats()"
-          (continueToPayment)="store.goToPaymentStep()"
-        />
-      } @else {
-        <app-payment-step
-          [show]="activeShow"
-          [user]="store.user()"
-          [seatIds]="store.selectedSeatIds()"
-          [concessions]="store.concessions()"
-          [concessionQuantities]="store.concessionQuantities()"
-          [selectedConcessions]="store.selectedConcessions()"
-          [ticketsSubtotal]="store.ticketsSubtotal()"
-          [grandTotal]="store.grandTotal()"
-          [submitting]="store.paymentSubmitting()"
-          [awaitingAgentConfirm]="store.paymentModalOpen()"
-          [confirmedBooking]="store.lastBooking()"
-          (concessionQuantityChanged)="store.setConcessionQuantity($event.id, $event.quantity)"
-          (backToSeatsClicked)="store.goToSeatsStep()"
-          (paymentConfirmed)="store.confirmPaymentInModal()"
-          (paymentCancelled)="store.cancelPaymentModal()"
-          (browseMoviesClicked)="returnToCatalog()"
-        />
+      @switch (store.bookingStep()) {
+        @case ('timing') {
+          <app-timing-step
+            [show]="activeShow"
+            [timings]="store.activeShowTimings()"
+            [selectedTimingId]="store.activeTiming()?.id ?? null"
+            [activeTiming]="store.activeTiming()"
+            [currentClock]="store.currentClockLabel()"
+            (timingChosen)="store.chooseShowTiming($event)"
+            (backToMovies)="returnToCatalog()"
+          />
+        }
+        @case ('seats') {
+          <app-seat-map
+            [show]="activeShow"
+            [showTime]="store.effectiveShowTime()"
+            [ticketPrice]="store.effectiveTicketPrice()"
+            [rows]="store.seatsByRow()"
+            [selectedIds]="store.selectedSeatIds()"
+            [selectedSet]="store.selectedSeatSet()"
+            [ticketsSubtotal]="store.ticketsSubtotal()"
+            (seatToggled)="store.toggleSeat($event)"
+            (selectionCleared)="store.clearSelectedSeats()"
+            (backToTiming)="store.goToTimingStep()"
+            (continueToSnacks)="store.goToSnacksStep()"
+          />
+        }
+        @case ('snacks') {
+          <app-snacks-step
+            [concessions]="store.concessions()"
+            [concessionQuantities]="store.concessionQuantities()"
+            [selectedConcessions]="store.selectedConcessions()"
+            [seatIds]="store.selectedSeatIds()"
+            [ticketsSubtotal]="store.ticketsSubtotal()"
+            [concessionsSubtotal]="store.concessionsSubtotal()"
+            [grandTotal]="store.grandTotal()"
+            (concessionQuantityChanged)="store.setConcessionQuantity($event.id, $event.quantity)"
+            (backToSeats)="store.goToSeatsStep()"
+            (continueToPayment)="store.goToPaymentStep()"
+          />
+        }
+        @case ('payment') {
+          <app-payment-step
+            [show]="activeShow"
+            [showTime]="store.effectiveShowTime()"
+            [ticketPrice]="store.effectiveTicketPrice()"
+            [user]="store.user()"
+            [seatIds]="store.selectedSeatIds()"
+            [selectedConcessions]="store.selectedConcessions()"
+            [ticketsSubtotal]="store.ticketsSubtotal()"
+            [grandTotal]="store.grandTotal()"
+            [submitting]="store.paymentSubmitting()"
+            [awaitingAgentConfirm]="store.paymentModalOpen()"
+            [confirmedBooking]="store.lastBooking()"
+            (backToSeatsClicked)="store.goToSeatsStep()"
+            (backToSnacksClicked)="store.goToSnacksStep()"
+            (paymentConfirmed)="store.confirmPaymentInModal()"
+            (paymentCancelled)="store.cancelPaymentModal()"
+            (browseMoviesClicked)="returnToCatalog()"
+          />
+        }
       }
     </main>
   }

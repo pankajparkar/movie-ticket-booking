@@ -207,11 +207,16 @@
 
 .status-strip.success {
   background: var(--status-emerald-soft);
+  color: var(--status-danger);
+}
+
+.status-strip.success {
+  background: var(--status-emerald-soft);
   color: #065f46;
   border-color: #a7f3d0;
 }
 
-/* Opened Movie Page (2 Steps: 1. Seat Selection -> 2. Payment) */
+/* Opened Movie Page (4 Steps: 1. Show Timing -> 2. Seat Selection -> 3. Add Cinema Snacks -> 4. Payment) */
 .movie-booking-page {
   display: flex;
   flex-direction: column;
@@ -225,12 +230,18 @@
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-lg);
-  padding: 14px 20px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.movie-header-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 12px;
 }
 
 .movie-header-left {
@@ -264,7 +275,7 @@
 
 .opened-poster {
   width: 52px;
-  height: 74px;
+  height: 76px;
   border-radius: 8px;
   object-fit: cover;
   flex-shrink: 0;
@@ -300,29 +311,34 @@
   margin-left: 4px;
 }
 
-.two-step-tabs {
+.four-step-tabs {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-light);
 }
 
 .step-tab {
+  flex: 1 1 160px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 9px 16px;
+  padding: 9px 14px;
   border-radius: 10px;
   border: 1.5px solid var(--border-light);
   background: var(--bg-page);
   color: var(--ink-secondary);
-  font-size: 0.85rem;
+  font-size: 0.83rem;
   font-weight: 800;
   cursor: pointer;
   transition: all 130ms ease;
 }
 
 .step-tab:disabled {
-  opacity: 0.48;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -337,14 +353,15 @@
   height: 22px;
   border-radius: 50%;
   background: rgba(17, 22, 37, 0.1);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .step-tab.active .tab-index {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.24);
   color: #ffffff;
 }
 
@@ -354,9 +371,10 @@
 }
 
 .tab-connector {
-  width: 18px;
+  width: 14px;
   height: 2px;
   background: var(--border-strong);
+  flex-shrink: 0;
 }
 
 .reviews-drawer {
@@ -419,4 +437,10 @@
   font-size: 0.8rem;
   line-height: 1.45;
   color: var(--ink-secondary);
+}
+
+@media (max-width: 720px) {
+  .tab-connector {
+    display: none;
+  }
 }

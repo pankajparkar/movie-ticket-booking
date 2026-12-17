@@ -11,12 +11,20 @@ import {
 import { MovieCatalogComponent } from './components/movie-catalog/movie-catalog';
 import { PaymentStepComponent } from './components/payment-step/payment-step';
 import { SeatMapComponent } from './components/seat-map/seat-map';
+import { SnacksStepComponent } from './components/snacks-step/snacks-step';
+import { TimingStepComponent } from './components/timing-step/timing-step';
 import { BookingStore } from './services/booking.store';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MovieCatalogComponent, SeatMapComponent, PaymentStepComponent],
+  imports: [
+    MovieCatalogComponent,
+    TimingStepComponent,
+    SeatMapComponent,
+    SnacksStepComponent,
+    PaymentStepComponent,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

@@ -23,12 +23,12 @@ const SEAT_COLUMNS = [
   selector: 'app-seat-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="auditorium" aria-label="Step 1: Choose seats on auditorium map">
+    <section class="auditorium" aria-label="Step 2: Seat Selection">
       <div class="auditorium-stage">
         <div class="screen-stage" aria-hidden="true">
           <div class="screen-curve"></div>
           <span class="screen-caption">
-            SCREEN THIS WAY · {{ show()?.auditorium }} · ₹{{ show()?.price ?? 0 }} per seat
+            SCREEN THIS WAY · {{ show()?.auditorium }} · {{ showTime() }} · ₹{{ ticketPrice() }} per seat
           </span>
         </div>
 
@@ -66,7 +66,7 @@ const SEAT_COLUMNS = [
                         ? 'Seat ' + seat.id + ' — Already booked'
                         : isSelected
                           ? 'Seat ' + seat.id + ' — Selected (click to remove)'
-                          : 'Seat ' + seat.id + (isPrimeRow ? ' (Prime center view)' : '') + ' — ₹' + (show()?.price ?? 0)
+                          : 'Seat ' + seat.id + (isPrimeRow ? ' (Prime center view)' : '') + ' — ₹' + ticketPrice()
                     "
                     [attr.aria-label]="
                       isTaken
@@ -110,29 +110,40 @@ const SEAT_COLUMNS = [
       </div>
 
       <footer class="step-action-bar" aria-live="polite">
-        @if (selectedIds().length > 0) {
-          <div class="selection-summary">
-            <span class="sel-count">{{ selectedIds().length }} {{ selectedIds().length === 1 ? 'seat' : 'seats' }} held:</span>
-            <span class="sel-codes">{{ selectedIds().join(', ') }}</span>
-            <button type="button" class="clear-btn" (click)="selectionCleared.emit()">
-              Clear
-            </button>
-          </div>
-
-          <div class="proceed-group">
-            <div class="grand-total">₹{{ ticketsSubtotal() }}</div>
-            <button type="button" class="continue-btn" (click)="continueToPayment.emit()">
-              Continue to Payment
-            </button>
-          </div>
-        } @else {
-          <div class="selection-summary muted">
-            Click seats on the map above to hold them in this tab
-          </div>
-          <button type="button" class="continue-btn" disabled>
-            Select seats to continue
+        <div class="left-group">
+          <button type="button" class="back-step-btn" (click)="backToTiming.emit()">
+            ← Change Timing
           </button>
-        }
+
+          @if (selectedIds().length > 0) {
+            <div class="selection-summary">
+              <span class="sel-count">
+                {{ selectedIds().length }} {{ selectedIds().length === 1 ? 'seat' : 'seats' }}:
+              </span>
+              <span class="sel-codes">{{ selectedIds().join(', ') }}</span>
+              <button type="button" class="clear-btn" (click)="selectionCleared.emit()">
+                Clear
+              </button>
+            </div>
+          } @else {
+            <span class="selection-summary muted">
+              Click seats on the map above to hold them in this tab
+            </span>
+          }
+        </div>
+
+        <div class="proceed-group">
+          @if (selectedIds().length > 0) {
+            <div class="grand-total">₹{{ ticketsSubtotal() }}</div>
+            <button type="button" class="continue-btn" (click)="continueToSnacks.emit()">
+              Continue to Add Cinema Snacks
+            </button>
+          } @else {
+            <button type="button" class="continue-btn" disabled>
+              Select seats to continue
+            </button>
+          }
+        </div>
       </footer>
     </section>
   `,
@@ -397,12 +408,30 @@ const SEAT_COLUMNS = [
       gap: 14px;
     }
 
+    .left-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .back-step-btn {
+      padding: 8px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-size: 0.81rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     .selection-summary {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 9px;
-      font-size: 0.92rem;
+      gap: 8px;
+      font-size: 0.88rem;
     }
 
     .selection-summary.muted {
@@ -436,11 +465,6 @@ const SEAT_COLUMNS = [
       cursor: pointer;
     }
 
-    .clear-btn:hover {
-      border-color: var(--ink-primary);
-      color: var(--ink-primary);
-    }
-
     .proceed-group {
       display: flex;
       align-items: center;
@@ -448,18 +472,18 @@ const SEAT_COLUMNS = [
     }
 
     .grand-total {
-      font-size: 1.24rem;
+      font-size: 1.22rem;
       font-weight: 800;
       color: var(--ink-primary);
     }
 
     .continue-btn {
-      padding: 12px 22px;
+      padding: 12px 20px;
       border: 0;
       border-radius: 10px;
       background: var(--accent-cobalt);
       color: #ffffff;
-      font-size: 0.94rem;
+      font-size: 0.92rem;
       font-weight: 800;
       cursor: pointer;
       transition: background-color 130ms ease;
@@ -495,6 +519,8 @@ const SEAT_COLUMNS = [
 })
 export class SeatMapComponent {
   readonly show = input.required<ShowSummary | null>();
+  readonly showTime = input.required<string>();
+  readonly ticketPrice = input.required<number>();
   readonly rows = input.required<SeatRowGroup[]>();
   readonly selectedIds = input.required<string[]>();
   readonly selectedSet = input.required<Set<string>>();
@@ -502,7 +528,8 @@ export class SeatMapComponent {
 
   readonly seatToggled = output<string>();
   readonly selectionCleared = output<void>();
-  readonly continueToPayment = output<void>();
+  readonly backToTiming = output<void>();
+  readonly continueToSnacks = output<void>();
 
   readonly columns = SEAT_COLUMNS;
 }
