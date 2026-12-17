@@ -8,21 +8,15 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { PaymentModalComponent } from './components/payment-modal/payment-modal';
+import { MovieCatalogComponent } from './components/movie-catalog/movie-catalog';
+import { PaymentStepComponent } from './components/payment-step/payment-step';
 import { SeatMapComponent } from './components/seat-map/seat-map';
-import { ShowListComponent } from './components/show-list/show-list';
-import { TicketSummaryComponent } from './components/ticket-summary/ticket-summary';
 import { BookingStore } from './services/booking.store';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    ShowListComponent,
-    SeatMapComponent,
-    TicketSummaryComponent,
-    PaymentModalComponent,
-  ],
+  imports: [MovieCatalogComponent, SeatMapComponent, PaymentStepComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -33,12 +27,27 @@ export class App implements OnInit {
 
   readonly webMcpAvailable = signal<boolean>(false);
   readonly registeredTools = signal<string[]>([]);
+  readonly reviewsOpen = signal<boolean>(false);
 
   readonly latestToolCall = computed(() => this.store.recentToolCalls()[0] ?? null);
 
   ngOnInit(): void {
     void this.store.initialize();
     this.setupWebMcpObserver();
+  }
+
+  openMovieFromCatalog(showId: string): void {
+    this.reviewsOpen.set(false);
+    void this.store.openMovie(showId);
+  }
+
+  returnToCatalog(): void {
+    this.reviewsOpen.set(false);
+    this.store.backToMovies();
+  }
+
+  toggleReviews(): void {
+    this.reviewsOpen.update((v) => !v);
   }
 
   private setupWebMcpObserver(): void {
