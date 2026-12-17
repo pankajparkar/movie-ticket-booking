@@ -5,20 +5,16 @@ describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-    })
-      .compileComponents();
+    }).compileComponents();
   });
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it('should render title', async () => {
+  it('renders Rialto Cinema header, active screening, and logged-in user session', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, rialto-cinema');
+
+    expect(compiled.querySelector('.brand-name')?.textContent).toContain('Rialto Cinema');
+    expect(compiled.querySelector('.user-name')?.textContent).toContain('Aarav Sharma');
+    expect(compiled.querySelector('.movie-heading')?.textContent).toContain('Interstellar');
   });
 });
