@@ -54,6 +54,24 @@ export const TIME_SLOT_OPTIONS = [
   { id: 'late', label: 'Late (10 PM+)' },
 ] as const;
 
+function inferTimeSlot(time24?: string, explicitSlot?: string): 'evening' | 'prime' | 'late' {
+  if (explicitSlot === 'evening' || explicitSlot === 'prime' || explicitSlot === 'late') {
+    return explicitSlot;
+  }
+  const hour = Number((time24 ?? '21:00').split(':')[0]);
+  if (hour < 20) return 'evening';
+  if (hour < 22) return 'prime';
+  return 'late';
+}
+
+function matchesTokenizedField(rawField: string | undefined, targetLower: string): boolean {
+  if (!rawField) return false;
+  const fieldLower = rawField.trim().toLowerCase();
+  if (fieldLower === targetLower) return true;
+  const tokens = fieldLower.split(/[·,/|]/).map((part) => part.trim());
+  return tokens.includes(targetLower);
+}
+
 function sortSeatIds(ids: string[]): string[] {
   return [...ids].sort((a, b) => {
     const rowDiff = a.charCodeAt(0) - b.charCodeAt(0);
@@ -203,10 +221,17 @@ export class BookingStore {
 
       this.usingMockServer.set(true);
       this.user.set(sessionRes.user);
-      this.shows.set(showsRes.shows);
-      this.concessions.set(concessionsRes.concessions);
+      const mergedShows = this.normalizeAndMergeShows(showsRes.shows);
+      this.shows.set(mergedShows);
+      this.concessions.set(
+        concessionsRes.concessions.map((item, idx) => ({
+          ...FALLBACK_CONCESSIONS[idx],
+          ...item,
+          imageUrl: item.imageUrl || FALLBACK_CONCESSIONS[idx]?.imageUrl || '/posters/snack-popcorn.jpg',
+        }))
+      );
 
-      const initialShowId = showsRes.shows[0]?.id ?? 'interstellar-2100';
+      const initialShowId = mergedShows[0]?.id ?? 'interstellar-2100';
       await this.loadSeatsForShow(initialShowId);
     } catch {
       this.usingMockServer.set(false);
@@ -214,6 +239,27 @@ export class BookingStore {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  private normalizeAndMergeShows(apiShows: ShowSummary[]): ShowSummary[] {
+    const canonical = buildFallbackShows(this.fallbackOccupied);
+    const apiById = new Map(apiShows.map((s) => [s.id, s]));
+
+    return canonical.map((seedShow) => {
+      const fromApi = apiById.get(seedShow.id);
+      if (!fromApi) {
+        return seedShow;
+      }
+      return {
+        ...seedShow,
+        ...fromApi,
+        // Always prefer canonical clean filter category/language/poster/timeSlot if running against an older un-restarted mock API
+        genre: seedShow.genre,
+        language: seedShow.language,
+        posterUrl: seedShow.posterUrl,
+        timeSlot: inferTimeSlot(fromApi.time24 ?? seedShow.time24, fromApi.timeSlot ?? seedShow.timeSlot),
+      };
+    });
   }
 
   seedLocalFallbackState(): void {
@@ -286,16 +332,17 @@ export class BookingStore {
         if (!matchesQuery) return false;
       }
 
-      if (lang && lang !== 'all' && show.language.toLowerCase() !== lang) {
+      if (lang && lang !== 'all' && !matchesTokenizedField(show.language, lang)) {
         return false;
       }
-      if (fmt && fmt !== 'all' && show.format.toLowerCase() !== fmt) {
+      if (fmt && fmt !== 'all' && (show.format ?? '').trim().toLowerCase() !== fmt) {
         return false;
       }
-      if (gen && gen !== 'all' && show.genre.toLowerCase() !== gen) {
+      if (gen && gen !== 'all' && !matchesTokenizedField(show.genre, gen)) {
         return false;
       }
-      if (slot && slot !== 'all' && show.timeSlot.toLowerCase() !== slot) {
+      const effectiveSlot = inferTimeSlot(show.time24, show.timeSlot);
+      if (slot && slot !== 'all' && effectiveSlot !== slot) {
         return false;
       }
       if (typeof maxPrice === 'number' && maxPrice > 0 && show.price > maxPrice) {
@@ -398,11 +445,19 @@ export class BookingStore {
         this.rows.set(payload.rows);
         this.seats.set(payload.seats);
         this.shows.update((list) =>
-          list.map((s) => (s.id === payload.show.id ? payload.show : s))
+          list.map((s) =>
+            s.id === payload.show.id
+              ? {
+                  ...s,
+                  availableSeats: payload.show.availableSeats,
+                  totalSeats: payload.show.totalSeats,
+                }
+              : s
+          )
         );
         return;
       } catch {
-        this.usingMockServer.set(false);
+        // Fall back to in-memory seat map for newly added shows if mock server wasn't restarted yet
       }
     }
 
@@ -936,7 +991,7 @@ export class BookingStore {
         const res = await firstValueFrom(
           this.http.post<{ ok: boolean; shows: ShowSummary[] }>('/api/reset', {})
         );
-        this.shows.set(res.shows);
+        this.shows.set(this.normalizeAndMergeShows(res.shows));
         this.viewMode.set('movies');
         this.bookingStep.set('seats');
         this.resetFilters();

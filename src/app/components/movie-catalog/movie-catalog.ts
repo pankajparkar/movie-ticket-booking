@@ -13,83 +13,100 @@ import {
   template: `
     <section class="catalog-shell" aria-label="Tonight's movies and filters">
       <div class="filter-bar">
-        <div class="filter-top-row">
+        <div class="filter-search-row">
           <div class="search-box">
             <input
               type="search"
               class="search-input"
-              aria-label="Search movies by title or showtime"
-              placeholder="Search movie, format, or showtime (e.g. Vikram, IMAX, 9 pm)..."
+              aria-label="Search movies by title, category, or showtime"
+              placeholder="Search movie title, category, or showtime (e.g. Vikram, Sci-Fi, IMAX, 9 pm)..."
               [value]="filters().query"
               (input)="onSearchInput($event)"
             />
           </div>
 
-          <div class="lang-pills" role="group" aria-label="Filter by language">
-            @for (lang of languages; track lang) {
-              <button
-                type="button"
-                class="pill-btn"
-                [class.active]="filters().language === lang"
-                [attr.aria-pressed]="filters().language === lang"
-                (click)="filterChanged.emit({ key: 'language', value: lang })"
-              >
-                {{ lang }}
+          <div class="results-meta" aria-live="polite">
+            <span>Showing <strong>{{ filteredShows().length }}</strong> of {{ totalCount() }} movies</span>
+            @if (hasActiveFilters()) {
+              <button type="button" class="clear-filters-btn" (click)="filtersReset.emit()">
+                Reset all filters
               </button>
             }
           </div>
         </div>
 
-        <div class="filter-bottom-row">
-          <div class="format-pills" role="group" aria-label="Filter by screen format">
-            <span class="filter-group-label">Format:</span>
-            @for (fmt of formats; track fmt) {
-              <button
-                type="button"
-                class="chip-btn"
-                [class.active]="filters().format === fmt"
-                [attr.aria-pressed]="filters().format === fmt"
-                (click)="filterChanged.emit({ key: 'format', value: fmt })"
-              >
-                {{ fmt === 'All' ? 'All Formats' : fmt }}
-              </button>
-            }
-          </div>
-
-          <div class="select-filters">
-            <label class="select-wrap">
-              <span>Genre</span>
-              <select
-                aria-label="Filter by genre"
-                [value]="filters().genre"
-                (change)="onSelectChange('genre', $event)"
-              >
-                @for (g of genres; track g) {
-                  <option [value]="g">{{ g === 'All' ? 'All Genres' : g }}</option>
-                }
-              </select>
-            </label>
-
-            <label class="select-wrap">
-              <span>Time</span>
-              <select
-                aria-label="Filter by showtime slot"
-                [value]="filters().timeSlot"
-                (change)="onSelectChange('timeSlot', $event)"
-              >
-                @for (slot of timeSlots; track slot.id) {
-                  <option [value]="slot.id">{{ slot.label }}</option>
-                }
-              </select>
-            </label>
-
-            <div class="results-meta" aria-live="polite">
-              <span>Showing <strong>{{ filteredShows().length }}</strong> of {{ totalCount() }}</span>
-              @if (hasActiveFilters()) {
-                <button type="button" class="clear-filters-btn" (click)="filtersReset.emit()">
-                  Reset filters
+        <div class="filter-groups">
+          <div class="filter-row" role="group" aria-label="Filter by category">
+            <span class="filter-group-label">Category</span>
+            <div class="chips-wrap">
+              @for (g of genres; track g) {
+                <button
+                  type="button"
+                  class="category-btn"
+                  [attr.data-filter-genre]="g"
+                  [class.active]="filters().genre === g"
+                  [attr.aria-pressed]="filters().genre === g"
+                  (click)="filterChanged.emit({ key: 'genre', value: g })"
+                >
+                  {{ g === 'All' ? 'All Categories' : g }}
                 </button>
               }
+            </div>
+          </div>
+
+          <div class="filter-row" role="group" aria-label="Filter by language">
+            <span class="filter-group-label">Language</span>
+            <div class="chips-wrap">
+              @for (lang of languages; track lang) {
+                <button
+                  type="button"
+                  class="pill-btn"
+                  [attr.data-filter-language]="lang"
+                  [class.active]="filters().language === lang"
+                  [attr.aria-pressed]="filters().language === lang"
+                  (click)="filterChanged.emit({ key: 'language', value: lang })"
+                >
+                  {{ lang === 'All' ? 'All Languages' : lang }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="filter-split-row">
+            <div class="filter-row" role="group" aria-label="Filter by screen format">
+              <span class="filter-group-label">Format</span>
+              <div class="chips-wrap">
+                @for (fmt of formats; track fmt) {
+                  <button
+                    type="button"
+                    class="chip-btn"
+                    [attr.data-filter-format]="fmt"
+                    [class.active]="filters().format === fmt"
+                    [attr.aria-pressed]="filters().format === fmt"
+                    (click)="filterChanged.emit({ key: 'format', value: fmt })"
+                  >
+                    {{ fmt === 'All' ? 'All Formats' : fmt }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="filter-row" role="group" aria-label="Filter by showtime slot">
+              <span class="filter-group-label">Showtime</span>
+              <div class="chips-wrap">
+                @for (slot of timeSlots; track slot.id) {
+                  <button
+                    type="button"
+                    class="chip-btn"
+                    [attr.data-filter-timeslot]="slot.id"
+                    [class.active]="filters().timeSlot === slot.id"
+                    [attr.aria-pressed]="filters().timeSlot === slot.id"
+                    (click)="filterChanged.emit({ key: 'timeSlot', value: slot.id })"
+                  >
+                    {{ slot.label }}
+                  </button>
+                }
+              </div>
             </div>
           </div>
         </div>
@@ -108,7 +125,7 @@ import {
                   <img
                     class="poster-thumb"
                     [src]="movie.posterUrl"
-                    [alt]="movie.title + ' poster'"
+                    [alt]="movie.title + ' official poster'"
                     loading="eager"
                   />
                   <span class="badge-format">{{ movie.format }}</span>
@@ -130,7 +147,7 @@ import {
                       <span class="dot"></span>
                       {{ movie.availableSeats }} seats open
                     </span>
-                    <span class="book-link">Select seats</span>
+                    <span class="book-link">Book Tickets</span>
                   </div>
                 </div>
               </button>
@@ -140,7 +157,7 @@ import {
       } @else {
         <div class="empty-catalog" role="status">
           <h3>No screenings match those filters</h3>
-          <p>Try clearing one of the language, format, or showtime filters to see tonight's lineup.</p>
+          <p>Try clearing one of the category, language, format, or showtime filters.</p>
           <button type="button" class="reset-primary-btn" (click)="filtersReset.emit()">
             Show all {{ totalCount() }} movies
           </button>
@@ -165,7 +182,7 @@ import {
       gap: 13px;
     }
 
-    .filter-top-row {
+    .filter-search-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -174,7 +191,7 @@ import {
     }
 
     .search-box {
-      flex: 1 1 320px;
+      flex: 1 1 360px;
     }
 
     .search-input {
@@ -195,74 +212,92 @@ import {
       background: #ffffff;
     }
 
-    .lang-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .pill-btn {
-      padding: 8px 14px;
-      border-radius: 999px;
-      border: 1.5px solid var(--border-light);
-      background: var(--bg-surface);
+    .results-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.83rem;
       color: var(--ink-secondary);
-      font-size: 0.82rem;
-      font-weight: 700;
+    }
+
+    .clear-filters-btn {
+      border: 0;
+      background: var(--accent-cobalt-soft);
+      color: var(--accent-cobalt);
+      font-size: 0.77rem;
+      font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 8px;
       cursor: pointer;
-      transition: all 130ms ease;
     }
 
-    .pill-btn:hover:not(.active) {
-      border-color: var(--border-strong);
-      color: var(--ink-primary);
+    .clear-filters-btn:hover {
+      background: #dce3ff;
     }
 
-    .pill-btn.active {
-      background: var(--accent-cobalt);
-      border-color: var(--accent-cobalt);
-      color: #ffffff;
+    .filter-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-light);
     }
 
-    .filter-bottom-row {
+    .filter-split-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px;
-      padding-top: 11px;
-      border-top: 1px solid var(--border-light);
+      gap: 10px 20px;
     }
 
-    .format-pills {
+    .filter-row {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-group-label {
+      min-width: 72px;
+      font-size: 0.77rem;
+      font-weight: 800;
+      color: var(--ink-muted);
+    }
+
+    .chips-wrap {
+      display: flex;
       flex-wrap: wrap;
       gap: 6px;
     }
 
-    .filter-group-label {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--ink-muted);
-      margin-right: 4px;
-    }
-
+    .category-btn,
+    .pill-btn,
     .chip-btn {
-      padding: 5px 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border-light);
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border-light);
       background: var(--bg-page);
       color: var(--ink-secondary);
-      font-size: 0.78rem;
+      font-size: 0.79rem;
       font-weight: 700;
       cursor: pointer;
       transition: all 120ms ease;
     }
 
+    .category-btn:hover:not(.active),
+    .pill-btn:hover:not(.active),
     .chip-btn:hover:not(.active) {
       border-color: var(--border-strong);
       color: var(--ink-primary);
+      background: #ffffff;
+    }
+
+    .category-btn.active,
+    .pill-btn.active {
+      background: var(--accent-cobalt);
+      border-color: var(--accent-cobalt);
+      color: #ffffff;
     }
 
     .chip-btn.active {
@@ -271,61 +306,9 @@ import {
       color: #ffffff;
     }
 
-    .select-filters {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .select-wrap {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--ink-muted);
-    }
-
-    .select-wrap select {
-      padding: 6px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border-light);
-      background: var(--bg-page);
-      color: var(--ink-primary);
-      font-family: inherit;
-      font-size: 0.8rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .results-meta {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 0.81rem;
-      color: var(--ink-secondary);
-      padding-left: 4px;
-    }
-
-    .clear-filters-btn {
-      border: 0;
-      background: var(--accent-cobalt-soft);
-      color: var(--accent-cobalt);
-      font-size: 0.76rem;
-      font-weight: 800;
-      padding: 5px 10px;
-      border-radius: 7px;
-      cursor: pointer;
-    }
-
-    .clear-filters-btn:hover {
-      background: #dce3ff;
-    }
-
     .movies-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
       gap: 18px;
     }
 
@@ -340,7 +323,7 @@ import {
     .movie-card:hover {
       transform: translateY(-3px);
       border-color: var(--accent-cobalt);
-      box-shadow: 0 14px 28px rgba(17, 22, 37, 0.1);
+      box-shadow: 0 14px 28px rgba(17, 22, 37, 0.12);
     }
 
     .card-click-area {
@@ -359,7 +342,7 @@ import {
     .poster-frame {
       position: relative;
       width: 100%;
-      aspect-ratio: 3 / 4;
+      aspect-ratio: 2 / 3;
       background: var(--bg-auditorium);
       overflow: hidden;
     }
@@ -368,6 +351,7 @@ import {
       width: 100%;
       height: 100%;
       object-fit: cover;
+      object-position: center top;
       display: block;
       transition: transform 240ms ease;
     }
@@ -380,21 +364,21 @@ import {
       position: absolute;
       top: 10px;
       left: 10px;
-      background: rgba(17, 22, 37, 0.85);
+      background: rgba(17, 22, 37, 0.88);
       backdrop-filter: blur(4px);
       color: #ffffff;
       font-size: 0.72rem;
       font-weight: 800;
       padding: 4px 9px;
       border-radius: 7px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.18);
     }
 
     .badge-rating {
       position: absolute;
       top: 10px;
       right: 10px;
-      background: rgba(17, 22, 37, 0.85);
+      background: rgba(17, 22, 37, 0.88);
       backdrop-filter: blur(4px);
       color: #fbbf24;
       font-size: 0.75rem;
@@ -408,8 +392,8 @@ import {
       left: 0;
       right: 0;
       bottom: 0;
-      padding: 24px 12px 10px;
-      background: linear-gradient(180deg, rgba(12, 16, 28, 0) 0%, rgba(12, 16, 28, 0.92) 72%);
+      padding: 28px 12px 10px;
+      background: linear-gradient(180deg, rgba(12, 16, 28, 0) 0%, rgba(12, 16, 28, 0.94) 70%);
       display: flex;
       align-items: baseline;
       justify-content: space-between;
@@ -438,7 +422,7 @@ import {
 
     .card-title {
       margin: 0;
-      font-size: 1rem;
+      font-size: 0.98rem;
       font-weight: 800;
       color: var(--ink-primary);
       line-height: 1.24;
@@ -541,10 +525,5 @@ export class MovieCatalogComponent {
   onSearchInput(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     this.filterChanged.emit({ key: 'query', value });
-  }
-
-  onSelectChange(key: keyof MovieFilters, event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    this.filterChanged.emit({ key, value });
   }
 }

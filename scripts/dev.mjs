@@ -31,5 +31,5 @@ function shutdown(exitCode = 0) {
 process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
 
-launch('mock-api', process.execPath, ['server/mock-backend.mjs']);
+launch('mock-api', process.execPath, ['--watch', 'server/mock-backend.mjs']);
 launch('angular', './node_modules/.bin/ng', ['serve', '--proxy-config', 'proxy.conf.json']);
