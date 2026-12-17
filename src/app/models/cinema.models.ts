@@ -19,6 +19,8 @@ export interface AudienceReview {
   comment: string;
 }
 
+export type TimeSlot = 'evening' | 'prime' | 'late';
+
 export interface ShowSummary {
   id: string;
   title: string;
@@ -28,6 +30,7 @@ export interface ShowSummary {
   posterUrl: string;
   time: string;
   time24: string;
+  timeSlot: TimeSlot;
   auditorium: string;
   format: string;
   duration: string;
@@ -38,6 +41,17 @@ export interface ShowSummary {
   availableSeats: number;
   reviews: AudienceReview[];
 }
+
+export interface MovieFilters {
+  query: string;
+  language: string;
+  format: string;
+  genre: string;
+  timeSlot: string;
+}
+
+export type AppViewMode = 'movies' | 'booking';
+export type BookingStep = 'seats' | 'payment';
 
 export type SeatStatus = 'available' | 'occupied';
 
