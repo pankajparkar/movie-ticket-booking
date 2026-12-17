@@ -1,8 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BookingStore } from '../services/booking.store';
 import { SelectSeatsResult } from '../models/cinema.models';
+import { BookingStore } from '../services/booking.store';
 import { bookSeatsTool } from './book-seats.tool';
 import { provideCinemaWebMcpTools } from './cinema-webmcp.providers';
 import { confirmPaymentTool } from './confirm-payment.tool';
@@ -18,7 +18,27 @@ describe('WebMCP Cinema Tools (Beat 6 deterministic tests)', () => {
     store.seedLocalFallbackState();
   });
 
-  it('holds three contiguous seats together in the same row for the 9:00 PM show (Beat 3)', async () => {
+  it('filters the 10-movie catalog via search_shows and syncs Page 1 UI filter chips', async () => {
+    const result = (await TestBed.runInInjectionContext(() =>
+      searchShowsTool.execute(
+        {
+          language: 'Tamil',
+          format: 'Dolby Atmos',
+        },
+        options
+      )
+    )) as { ok: boolean; shows: { id: string; title: string }[] };
+
+    expect(result.ok).toBe(true);
+    expect(result.shows.map((s) => s.title)).toEqual(['Vikram', 'Jailer']);
+    expect(store.filters().language).toBe('Tamil');
+    expect(store.filters().format).toBe('Dolby Atmos');
+    expect(store.filteredShows().length).toBe(2);
+  });
+
+  it('opens the selected movie to Step 1 (Seats) and holds three contiguous seats for the 9:00 PM show (Beat 3)', async () => {
+    expect(store.viewMode()).toBe('movies');
+
     const result = (await TestBed.runInInjectionContext(() =>
       bookSeatsTool.execute(
         {
@@ -33,6 +53,8 @@ describe('WebMCP Cinema Tools (Beat 6 deterministic tests)', () => {
     expect(result.showId).toBe('interstellar-2100');
     expect(result.selectedSeats).toEqual(['C4', 'C5', 'C6']);
     expect(result.ticketsTotal).toBe(1050);
+    expect(store.viewMode()).toBe('booking');
+    expect(store.bookingStep()).toBe('seats');
     expect(store.selectedSeatIds()).toEqual(['C4', 'C5', 'C6']);
   });
 
@@ -53,6 +75,7 @@ describe('WebMCP Cinema Tools (Beat 6 deterministic tests)', () => {
   });
 
   it('reads unsaved manual picks in the open tab and adds an adjacent seat (Beat 4)', async () => {
+    await store.openMovie('interstellar-2100');
     store.toggleSeat('D4');
     store.toggleSeat('D5');
     expect(store.selectedSeatIds()).toEqual(['D4', 'D5']);
@@ -73,7 +96,7 @@ describe('WebMCP Cinema Tools (Beat 6 deterministic tests)', () => {
     expect(result.user).toBe('Aarav Sharma');
   });
 
-  it('declares Beat 5 security annotations and keeps the app payment confirmation gate intact', async () => {
+  it('declares Beat 5 security annotations, advances to Step 2 (Payment), and awaits user confirmation', async () => {
     expect(searchShowsTool.annotations).toEqual({
       readOnlyHint: true,
       untrustedContentHint: true,
@@ -88,7 +111,8 @@ describe('WebMCP Cinema Tools (Beat 6 deterministic tests)', () => {
       confirmPaymentTool.execute({}, options)
     );
 
-    // App's own confirm modal opens and blocks payment until the user confirms
+    // Transitions to Step 2 (Payment) and blocks payment until the user confirms
+    expect(store.bookingStep()).toBe('payment');
     expect(store.paymentModalOpen()).toBe(true);
     expect(store.lastBooking()).toBeNull();
 

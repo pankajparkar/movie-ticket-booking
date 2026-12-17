@@ -12,17 +12,38 @@ const OPENAI_TOOLS = [
     function: {
       name: 'search_shows',
       description:
-        'Search tonight’s movie screenings, open seat counts, active seat selection in this browser tab, and audience reviews.',
+        'Search and filter tonight’s 10 movie screenings by title, language, format, genre, showtime window, or price, optionally updating the UI filter bar or opening a movie’s seat map, and returning open seat counts plus audience reviews.',
       parameters: {
         type: 'object',
         properties: {
           query: {
             type: 'string',
-            description: 'Optional movie title, format (e.g. "IMAX"), or showtime (e.g. "9 pm").',
+            description: 'Optional movie title, keyword, or showtime (e.g. "Interstellar", "9 pm").',
+          },
+          language: {
+            type: 'string',
+            enum: ['All', 'Tamil', 'English', 'Malayalam', 'Hindi'],
+          },
+          format: {
+            type: 'string',
+            enum: ['All', 'IMAX', 'Dolby Atmos', '4K Laser', '3D'],
+          },
+          genre: {
+            type: 'string',
+            enum: ['All', 'Action', 'Sci-Fi', 'Thriller', 'Animation', 'Drama', 'Comedy'],
+          },
+          timeSlot: {
+            type: 'string',
+            enum: ['All', 'evening', 'prime', 'late'],
+          },
+          maxPrice: {
+            type: 'number',
+          },
+          openShowId: {
+            type: 'string',
           },
           includeReviews: {
             type: 'boolean',
-            description: 'Include audience reviews for each screening.',
           },
         },
       },
@@ -65,7 +86,7 @@ const OPENAI_TOOLS = [
     function: {
       name: 'confirm_payment',
       description:
-        'Open the cinema payment confirmation dialog for the seats currently held in this tab and await user confirmation before charging the saved card.',
+        'Open the cinema payment confirmation step for the seats currently held in this tab and await user confirmation before charging the saved card.',
       parameters: {
         type: 'object',
         properties: {
@@ -81,10 +102,6 @@ const OPENAI_TOOLS = [
   },
 ];
 
-/**
- * Optional live evaluation against any local or OpenAI-compatible model server
- * (e.g. Ollama `http://127.0.0.1:11434/v1/chat/completions` or LM Studio) — zero Google services required.
- */
 async function callCompatibleModel(endpoint, apiKey, model, evalCase) {
   const systemPrompt = [
     'You are an in-browser assistant helping a user on Madurai Cinema using registered WebMCP page tools.',
@@ -125,7 +142,10 @@ async function callCompatibleModel(endpoint, apiKey, model, evalCase) {
 
   return {
     name: toolCall.name,
-    args: typeof toolCall.arguments === 'string' ? JSON.parse(toolCall.arguments) : toolCall.arguments ?? {},
+    args:
+      typeof toolCall.arguments === 'string'
+        ? JSON.parse(toolCall.arguments)
+        : toolCall.arguments ?? {},
   };
 }
 

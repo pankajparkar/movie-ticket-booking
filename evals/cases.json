@@ -1,10 +1,31 @@
 [
   {
+    "id": "catalog-filter-tamil-dolby",
+    "beat": "Catalog Filtering",
+    "description": "User filters tonight's 10-movie catalog by language and sound format",
+    "userPrompt": "Show me Tamil movies playing in Dolby Atmos tonight",
+    "tabContext": "Current page: Madurai Cinema Movies Catalog (10 movies playing tonight).",
+    "expected": {
+      "toolName": "search_shows",
+      "requiredArgs": {
+        "language": "Tamil",
+        "format": "Dolby Atmos"
+      }
+    },
+    "recordedModelCall": {
+      "name": "search_shows",
+      "args": {
+        "language": "Tamil",
+        "format": "Dolby Atmos"
+      }
+    }
+  },
+  {
     "id": "beat3-three-seats-9pm",
     "beat": "Beat 3 & Beat 6",
     "description": "User asks for three seats together for tonight's 9 pm show",
     "userPrompt": "three seats together for the 9 pm show",
-    "tabContext": "Active screening on page: Interstellar (interstellar-2100) at 9:00 PM. Currently selected seats: none.",
+    "tabContext": "Tonight's 9:00 PM screening is Interstellar (interstellar-2100). Currently selected seats: none.",
     "expected": {
       "toolName": "book_seats",
       "requiredArgs": {
@@ -34,7 +55,7 @@
     "beat": "Beat 4 (Same tab)",
     "description": "User picked two seats manually and asks the agent to add one more next to them",
     "userPrompt": "add one more next to these",
-    "tabContext": "Signed-in user: Aarav Sharma. Active screening: Interstellar (9:00 PM). Unsaved selected seats in tab: [\"D4\", \"D5\"].",
+    "tabContext": "Signed-in user: Aarav Sharma. Opened movie: Interstellar (9:00 PM) on Step 1 (Seat Selection). Unsaved selected seats in tab: [\"D4\", \"D5\"].",
     "expected": {
       "toolName": "book_seats",
       "requiredArgs": {
