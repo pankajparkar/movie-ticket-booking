@@ -22,6 +22,10 @@ export const searchShowsTool: WebMcpToolDescriptor<typeof SEARCH_SHOWS_SCHEMA> =
   description:
     'Search tonight’s movie screenings, open seat counts, active seat selection in this browser tab, and audience reviews.',
   inputSchema: SEARCH_SHOWS_SCHEMA,
+  annotations: {
+    readOnlyHint: true,
+    untrustedContentHint: true,
+  },
   execute: (rawInput) => {
     const store = inject(BookingStore);
     const input = rawInput && typeof rawInput === 'object' ? rawInput : {};

@@ -19,6 +19,9 @@ export const confirmPaymentTool: WebMcpToolDescriptor<typeof CONFIRM_PAYMENT_SCH
   description:
     'Open the cinema payment confirmation dialog for the seats currently held in this tab and await user confirmation before charging the saved card.',
   inputSchema: CONFIRM_PAYMENT_SCHEMA,
+  annotations: {
+    consequentialHint: true,
+  },
   execute: async (rawInput) => {
     const store = inject(BookingStore);
     const input = rawInput && typeof rawInput === 'object' ? rawInput : {};
