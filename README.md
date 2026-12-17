@@ -1,9 +1,9 @@
 # Madurai Cinema — Angular 22 + WebMCP Talk Demo
 
-Demo application for **"Making Websites AI-Ready with WebMCP"** (25-minute talk).
+Demo application for **"Making Websites AI-Ready with WebMCP"** (25-minute talk by **Pankaj Parkar**).
 Built with **Angular 22** (zoneless signals, standalone `OnPush` components, and `@angular/core` experimental WebMCP DI integration) plus a zero-dependency Node mock backend.
 
-**100% offline-ready:** Self-hosted `.woff2` variable fonts and local `/posters/*.jpg` photography — zero Google Fonts or external network calls at runtime.
+**100% offline-ready:** Self-hosted `.woff2` variable fonts and local official `/posters/*` theatrical posters — zero Google Fonts or external network calls at runtime.
 
 ## Quick Start
 
@@ -13,14 +13,16 @@ npm start
 ```
 
 - **Angular app:** `http://localhost:4200` (proxying `/api` to `:3001`)
-- **Mock backend:** `http://127.0.0.1:3001`
+- **Mock backend:** `http://127.0.0.1:3001` (auto-reloads via `node --watch`)
 
-## Two-Page Flow
+## Two-Page + Four-Step Booking Flow
 
-1. **Page 1 — Movies Catalog & Filters:** 10 tonight movies (Tamil, English, Malayalam, Hindi) with search, language, format, genre, and showtime filters.
-2. **Page 2 — Movie Booking (Two Steps):**
-   - **Step 1: Seat Selection** — Auditorium seat map (`A1`–`F10`) with Prime center rows `C–D`.
-   - **Step 2: Payment** — Optional cinema snacks, itemized order review, and explicit human payment confirmation (`MDR-*` e-ticket pass).
+1. **Page 1 — Movies Catalog & Filters:** 10 movies (Tamil, English, Malayalam, Hindi) with Category, Language, Format, Showtime, and Search filters.
+2. **Page 2 — Movie Booking (4 Steps):**
+   - **1. Show Timing** — Live upcoming showtimes computed from current local clock time (marking started shows closed and highlighting the next upcoming screening).
+   - **2. Seat Selection** — Auditorium seat map (`A1`–`F10`) with Prime center rows `C–D`.
+   - **3. Add Cinema Snacks** — Dedicated cinema counter combos step (with one-click skip).
+   - **4. Payment** — Order review and explicit human payment confirmation for signed-in member **Pankaj Parkar** (`MDR-*` e-ticket pass).
 
 ## WebMCP Tools (`src/app/webmcp/`)
 
@@ -28,14 +30,14 @@ Registered via Angular 22's `provideExperimentalWebMcpTools` (wrapping `document
 
 | Tool | Purpose | Beat 5 Annotations |
 | --- | --- | --- |
-| `search_shows` | Searches & filters all 10 movies by query, `language`, `format`, `genre`, `timeSlot`, or `maxPrice` (syncing Page 1 UI filters live and optionally opening a movie), returning seat counts + audience reviews. | `readOnlyHint: true`, `untrustedContentHint: true` |
-| `book_seats` | Thin wrapper around `BookingStore.selectSeats()` with manual input validation inside `execute`. Opens the movie to Step 1 (Seat Selection) and holds contiguous seats (Beat 3) or seats adjacent to unsaved manual picks (Beat 4). | — |
-| `confirm_payment` | Transitions to Step 2 (Payment) and awaits explicit user confirmation before calling `POST /api/bookings`. | `consequentialHint: true` |
+| `search_shows` | Searches & filters all 10 movies by query, `genre` (category), `language`, `format`, `timeSlot`, or `maxPrice` (syncing Page 1 UI filter pills live), and returns live current-time `upcomingTimings`, seat counts, and audience reviews. | `readOnlyHint: true`, `untrustedContentHint: true` |
+| `book_seats` | Thin wrapper around `BookingStore.selectSeats()` with manual input validation inside `execute`. Selects the requested/next show timing, opens Step 2 (Seat Selection), and holds contiguous seats (Beat 3) or seats adjacent to unsaved manual picks (Beat 4). | — |
+| `confirm_payment` | Transitions to Step 4 (Payment) and awaits explicit user confirmation before calling `POST /api/bookings`. | `consequentialHint: true` |
 
 ## Testing & Evals (Beat 6)
 
 ```bash
-# Deterministic WebMCP tool unit tests + two-step DOM UI tests (Vitest)
+# Deterministic WebMCP tool unit tests + 4-step DOM UI tests (Vitest)
 npm test
 
 # Agent tool-selection eval suite (offline baseline mode by default)
