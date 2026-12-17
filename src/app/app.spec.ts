@@ -19,7 +19,7 @@ describe('App (Page 1: 10-movie catalog and category/language/time filters)', ()
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(compiled.querySelector('.brand-name')?.textContent).toContain('Madurai Cinema');
-    expect(compiled.querySelector('.user-name')?.textContent).toContain('Aarav Sharma');
+    expect(compiled.querySelector('.user-name')?.textContent).toContain('Pankaj Parkar');
 
     const posterImages = Array.from(compiled.querySelectorAll<HTMLImageElement>('.poster-thumb'));
     expect(posterImages.length).toBe(10);

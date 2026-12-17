@@ -55,7 +55,7 @@ This guide maps **Madurai Cinema** directly to Beats 1–6 of the talk agenda.
   1. On *Interstellar*'s Seat Selection step, click `Clear` (if needed), then manually click **`D4`** and **`D5`**.
   2. Ask the agent:
      > `"Add one more next to these"`
-- **Expected visual payoff:** Seat **`D6`** lights up beside `D4, D5` under **Aarav Sharma**'s signed-in session.
+- **Expected visual payoff:** Seat **`D6`** lights up beside `D4, D5` under **Pankaj Parkar**'s signed-in session.
 - **Inspector fallback JSON (`book_seats`):**
   ```json
   { "count": 1, "adjacentToCurrent": true }

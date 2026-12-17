@@ -4,9 +4,9 @@ import { URL } from 'node:url';
 const PORT = Number(process.env.MOCK_API_PORT || 3001);
 
 const SESSION_USER = {
-  id: 'usr_aarav_01',
-  name: 'Aarav Sharma',
-  email: 'aarav.sharma@campus.edu',
+  id: 'usr_pankaj_01',
+  name: 'Pankaj Parkar',
+  email: 'pankaj@pankajparkar.dev',
   tier: 'Gold Pass',
   paymentMethod: {
     brand: 'Visa',

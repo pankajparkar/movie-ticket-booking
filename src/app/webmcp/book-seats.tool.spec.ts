@@ -93,7 +93,7 @@ describe('WebMCP Cinema Tools (Beat 6 deterministic tests)', () => {
     expect(result.ok).toBe(true);
     expect(result.newlyAddedSeats).toEqual(['D6']);
     expect(result.selectedSeats).toEqual(['D4', 'D5', 'D6']);
-    expect(result.user).toBe('Aarav Sharma');
+    expect(result.user).toBe('Pankaj Parkar');
   });
 
   it('declares Beat 5 security annotations, advances to Step 2 (Payment), and awaits user confirmation', async () => {

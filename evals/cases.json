@@ -55,7 +55,7 @@
     "beat": "Beat 4 (Same tab)",
     "description": "User picked two seats manually and asks the agent to add one more next to them",
     "userPrompt": "add one more next to these",
-    "tabContext": "Signed-in user: Aarav Sharma. Opened movie: Interstellar (9:00 PM) on Step 1 (Seat Selection). Unsaved selected seats in tab: [\"D4\", \"D5\"].",
+    "tabContext": "Signed-in user: Pankaj Parkar. Opened movie: Interstellar (9:00 PM) on Seat Selection. Unsaved selected seats in tab: [\"D4\", \"D5\"].",
     "expected": {
       "toolName": "book_seats",
       "requiredArgs": {
