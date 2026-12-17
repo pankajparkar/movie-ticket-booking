@@ -399,7 +399,7 @@ const INITIAL_SHOWS = [
     subtitle: 'Late Night Film Club',
     genre: 'Comedy',
     language: 'English',
-    posterUrl: '/posters/grand-budapest.jpg',
+    posterUrl: '/posters/grand-budapest.png',
     time: '10:30 PM',
     time24: '22:30',
     timeSlot: 'late',
