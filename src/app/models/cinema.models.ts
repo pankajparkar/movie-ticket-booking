@@ -23,6 +23,9 @@ export interface ShowSummary {
   id: string;
   title: string;
   subtitle: string;
+  genre: string;
+  language: string;
+  posterUrl: string;
   time: string;
   time24: string;
   auditorium: string;
@@ -58,6 +61,7 @@ export interface ConcessionItem {
   name: string;
   description: string;
   price: number;
+  imageUrl: string;
 }
 
 export interface SelectedConcessionLine {
