@@ -54,14 +54,16 @@
   }
 
   @if (store.statusMessage(); as banner) {
-    <div
-      class="status-strip"
-      [class.error]="banner.kind === 'error'"
-      [class.success]="banner.kind === 'success'"
-      role="status"
-    >
-      <span>{{ banner.text }}</span>
-    </div>
+    @if (banner.kind !== 'info' || !latestToolCall()) {
+      <div
+        class="status-strip"
+        [class.error]="banner.kind === 'error'"
+        [class.success]="banner.kind === 'success'"
+        role="status"
+      >
+        <span>{{ banner.text }}</span>
+      </div>
+    }
   }
 
   @if (store.viewMode() === 'movies') {
